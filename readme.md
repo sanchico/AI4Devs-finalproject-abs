@@ -478,6 +478,10 @@ nada, y **148 del backend** contra un Supabase local en Docker. Los dos se ejecu
 
 > Recomendamos usar mermaid para el modelo de datos, y utilizar todos los parámetros que permite la sintaxis para dar el máximo detalle, por ejemplo las claves primarias y foráneas.
 
+El esquema está en [supabase/migrations/20261117120000_tablas.sql](supabase/migrations/20261117120000_tablas.sql). El
+grafo (nodos y aristas) **no tiene tablas propias**: es el resultado de aplicar en orden el registro `diagram_ops`, y solo
+lo calcula el cliente.
+
 ```mermaid
 erDiagram
   AUTH_USERS ||--o{ DIAGRAMS : "es dueño de"
@@ -486,20 +490,20 @@ erDiagram
   DIAGRAMS ||--o{ DIAGRAM_INVITES : "tiene"
   AUTH_USERS ||--o{ DIAGRAM_INVITES : "crea"
   DIAGRAMS ||--o{ DIAGRAM_OPS : "registra"
-  AUTH_USERS ||--o{ DIAGRAM_OPS : "es autor de"
+  AUTH_USERS |o--o{ DIAGRAM_OPS : "es autor de"
 
   AUTH_USERS {
     uuid id PK "gestionada por Supabase Auth"
     text email UK
   }
   DIAGRAMS {
-    uuid id PK
+    uuid id PK "gen_random_uuid()"
     uuid owner_id FK "NOT NULL"
-    text title "NOT NULL, 1 a 120 caracteres"
-    text kind "NOT NULL, flow o state"
+    text title "NOT NULL, 1 a 200 caracteres, no solo blancos"
+    text kind "NOT NULL, flow o state, fijo al crear"
     text direction "NOT NULL, TD o LR"
-    jsonb content "NOT NULL, instantánea del grafo"
-    bigint snapshot_seq "NOT NULL, secuencia de la instantánea"
+    bigint last_seq "NOT NULL, última secuencia del registro"
+    timestamptz deleted_at "NULL si no está borrado"
     timestamptz created_at "NOT NULL"
     timestamptz updated_at "NOT NULL"
   }
@@ -507,20 +511,22 @@ erDiagram
     uuid diagram_id PK, FK
     uuid user_id PK, FK
     text role "NOT NULL, owner, editor o viewer"
+    text display_name "correo del usuario"
     timestamptz added_at "NOT NULL"
   }
   DIAGRAM_INVITES {
-    text token PK "aleatorio, 32 bytes"
+    text token PK "64 caracteres hexadecimales"
     uuid diagram_id FK "NOT NULL"
     text role "NOT NULL, editor o viewer"
     uuid created_by FK "NOT NULL"
-    timestamptz expires_at "NOT NULL"
+    timestamptz expires_at "NOT NULL, 7 días"
   }
   DIAGRAM_OPS {
     uuid diagram_id PK, FK
-    bigint seq PK
-    uuid user_id FK "NOT NULL"
-    jsonb op "NOT NULL"
+    bigint seq PK "desde 1, consecutiva por diagrama"
+    uuid user_id FK "NULL si el autor se dio de baja"
+    uuid op_id UK "único por diagrama"
+    jsonb op "NOT NULL, objeto de 2 KB como máximo"
     timestamptz created_at "NOT NULL"
   }
 ```
@@ -533,61 +539,59 @@ erDiagram
 
 | Atributo | Tipo | Restricciones | Descripción |
 |---|---|---|---|
-| `id` | `uuid` | PK | Identificador del usuario; es el `sub` del JWT |
-| `email` | `text` | UNIQUE | Email de registro |
+| `id` | `uuid` | PK | Identificador del usuario; es el `sub` del token (`auth.uid()`) |
+| `email` | `text` | UNIQUE | Correo de registro |
 
-**`diagrams`**: un diagrama y la última instantánea de su grafo.
+**`diagrams`**: la ficha de cada diagrama. No guarda el contenido: el grafo sale del registro `diagram_ops`.
 
 | Atributo | Tipo | Restricciones | Descripción |
 |---|---|---|---|
-| `id` | `uuid` | PK, generado | Identificador del diagrama |
-| `owner_id` | `uuid` | FK → `auth.users(id)` ON DELETE CASCADE, NOT NULL | Creador y dueño |
-| `title` | `text` | NOT NULL, 1–120 caracteres | Título visible en la lista |
-| `kind` | `text` | NOT NULL, CHECK en (`flow`, `state`) | Tipo de diagrama |
-| `direction` | `text` | NOT NULL, CHECK en (`TD`, `LR`) | Dirección del diagrama Mermaid |
-| `content` | `jsonb` | NOT NULL | Instantánea del grafo: `{version, nodes, edges}` |
-| `snapshot_seq` | `bigint` | NOT NULL, ≥ 0 | Número de la última operación incluida en `content` |
-| `created_at`, `updated_at` | `timestamptz` | NOT NULL | Fechas de creación y de último cambio |
+| `id` | `uuid` | PK, `default gen_random_uuid()` | Identificador del diagrama; va en la ruta `#/d/<id>` |
+| `owner_id` | `uuid` | FK → `auth.users(id)` ON DELETE CASCADE, NOT NULL | Dueño |
+| `title` | `text` | NOT NULL, `default 'Diagrama sin título'`, CHECK 1–200 caracteres y no solo blancos | Título de la lista; lo copia el servidor del último `setMeta` con `title` |
+| `kind` | `text` | NOT NULL, CHECK en (`flow`, `state`) | Tipo de diagrama; se fija en `create_diagram` y no cambia |
+| `direction` | `text` | NOT NULL, `default 'TD'`, CHECK en (`TD`, `LR`) | Dirección del Mermaid; la copia el servidor del último `setMeta` con `dir` |
+| `last_seq` | `bigint` | NOT NULL, `default 0`, ≥ 0 | Última secuencia asignada; la siguiente operación recibe `last_seq + 1` |
+| `deleted_at` | `timestamptz` | NULL | Borrado lógico: si tiene fecha, solo el dueño lo ve y nadie escribe |
+| `created_at`, `updated_at` | `timestamptz` | NOT NULL, `default now()` | Creación y último cambio (cada operación lo actualiza: ordena la lista) |
 
-Índice en `(owner_id, updated_at DESC)`. La instantánea se actualiza cada 50 operaciones y al vaciarse la
-sala.
-
-**`diagram_members`**: quién puede acceder a cada diagrama y con qué rol. Relación N:M entre usuarios y
-diagramas.
+**`diagram_members`**: quién puede acceder a cada diagrama y con qué rol. Relación N:M entre usuarios y diagramas.
 
 | Atributo | Tipo | Restricciones | Descripción |
 |---|---|---|---|
 | `diagram_id` | `uuid` | PK, FK → `diagrams(id)` ON DELETE CASCADE | Diagrama |
 | `user_id` | `uuid` | PK, FK → `auth.users(id)` ON DELETE CASCADE | Usuario |
 | `role` | `text` | NOT NULL, CHECK en (`owner`, `editor`, `viewer`) | Permisos |
-| `added_at` | `timestamptz` | NOT NULL | Fecha de alta |
+| `display_name` | `text` | NULL | Correo del usuario, copiado del token al entrar |
+| `added_at` | `timestamptz` | NOT NULL, `default now()` | Fecha de alta |
 
-Cada diagrama tiene exactamente un miembro `owner`, que coincide con `diagrams.owner_id`. Índice en
-`user_id` para listar los diagramas compartidos con un usuario.
+Índice único parcial `(diagram_id) WHERE role = 'owner'`: un solo dueño por diagrama. Índice en `user_id` para listar los
+diagramas de un usuario.
 
-**`diagram_invites`**: enlaces de invitación pendientes.
+**`diagram_invites`**: enlaces de invitación.
 
 | Atributo | Tipo | Restricciones | Descripción |
 |---|---|---|---|
-| `token` | `text` | PK | Valor aleatorio de 32 bytes codificado en base64url |
-| `diagram_id` | `uuid` | FK → `diagrams(id)` ON DELETE CASCADE, NOT NULL | Diagrama al que da acceso |
+| `token` | `text` | PK | 32 bytes aleatorios en hexadecimal (64 caracteres); va en la ruta `#/i/<token>` |
+| `diagram_id` | `uuid` | FK → `diagrams(id)` ON DELETE CASCADE, NOT NULL | Diagrama al que da acceso (con índice) |
 | `role` | `text` | NOT NULL, CHECK en (`editor`, `viewer`) | Rol que concede |
-| `created_by` | `uuid` | FK → `auth.users(id)`, NOT NULL | Quién la creó |
-| `expires_at` | `timestamptz` | NOT NULL | Caducidad, 7 días tras su creación |
+| `created_by` | `uuid` | FK → `auth.users(id)` ON DELETE CASCADE, NOT NULL | Quién la creó |
+| `expires_at` | `timestamptz` | NOT NULL | Caducidad, 7 días tras su creación. Se puede usar varias veces hasta entonces |
 
-**`diagram_ops`**: registro ordenado de las operaciones de cada diagrama.
+**`diagram_ops`**: el registro ordenado de las operaciones de cada diagrama. Solo crece.
 
 | Atributo | Tipo | Restricciones | Descripción |
 |---|---|---|---|
 | `diagram_id` | `uuid` | PK, FK → `diagrams(id)` ON DELETE CASCADE | Diagrama |
-| `seq` | `bigint` | PK, > 0 | Número de secuencia asignado por el servidor |
-| `user_id` | `uuid` | FK → `auth.users(id)`, NOT NULL | Autor de la operación |
-| `op` | `jsonb` | NOT NULL | Operación: `addNode`, `updateNode`, `removeNode`, `addEdge`, `updateEdge`, `removeEdge` o `setMeta` |
-| `created_at` | `timestamptz` | NOT NULL | Momento en que el servidor la aceptó |
+| `seq` | `bigint` | PK, ≥ 1 | Número de secuencia asignado por el servidor, consecutivo |
+| `user_id` | `uuid` | FK → `auth.users(id)` ON DELETE SET NULL | Autor; si se da de baja, su operación sigue en el registro |
+| `op_id` | `uuid` | NOT NULL, UNIQUE con `diagram_id` | Identificador que genera el cliente; reenviarlo devuelve la secuencia ya guardada |
+| `op` | `jsonb` | NOT NULL, CHECK objeto de 2 048 bytes como máximo | Operación: `addNode`, `updateNode`, `removeNode`, `addEdge`, `updateEdge`, `removeEdge` o `setMeta` |
+| `created_at` | `timestamptz` | NOT NULL, `default now()` | Momento en que el servidor la aceptó |
 
-Permite reconstruir el estado a partir de la última instantánea, por ejemplo tras reiniciar el servidor.
+Ejemplo de `op`: `{"type": "addNode", "node": {"id": "…", "shape": "rect", "x": 0, "y": 100, "w": 140, "h": 52, "label": "Leer"}}`.
 
-Todas las tablas del esquema `public` tienen la seguridad de fila (RLS) activada y sin políticas (ver 2.5).
+`diagram_ops` es la única tabla publicada en Realtime, y solo sus `INSERT`. Las cuatro tablas tienen RLS (ver 2.5).
 
 ---
 
@@ -595,147 +599,192 @@ Todas las tablas del esquema `public` tienen la seguridad de fila (RLS) activada
 
 > Si tu backend se comunica a través de API, describe los endpoints principales (máximo 3) en formato OpenAPI. Opcionalmente puedes añadir un ejemplo de petición y de respuesta para mayor claridad
 
-*Diseño previsto.* Al implementarse, esta especificación se sustituirá por la que genera springdoc.
+No hay API propia: el frontend usa la que Supabase genera sobre la base de datos (PostgREST). Las escrituras son funciones
+de PostgreSQL expuestas como `POST /rest/v1/rpc/<función>`, y supabase-js las llama con `client.rpc(...)`. Todas exigen la
+clave pública (`apikey`) y el token de la sesión (`Authorization: Bearer`), y responden los rechazos con un estado HTTP y
+una clave estable en `message`. Estas son las tres principales:
 
 ```yaml
 openapi: 3.0.3
 info:
-  title: pen2mermaid API
-  version: 0.1.0
+  title: pen2mermaid (funciones de servidor en Supabase)
+  version: 1.0.0
 servers:
-  - url: /api
+  - url: https://<proyecto>.supabase.co/rest/v1
 security:
-  - bearerAuth: []
+  - apiKey: []
+    bearerAuth: []
 paths:
-  /diagrams:
-    get:
-      summary: Lista los diagramas propios y compartidos del usuario
-      responses:
-        '200':
-          description: Diagramas ordenados por fecha de último cambio
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/DiagramSummary' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-  /diagrams/{id}/invites:
+  /rpc/apply_ops:
     post:
-      summary: Crea un enlace de invitación a un diagrama (solo el dueño)
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      operationId: apply_ops
+      summary: Guarda un gesto (de 1 a 500 operaciones) y devuelve sus números de secuencia
+      description: >
+        Comprueba que el usuario es dueño o editor y que cada operación tiene una forma válida, bloquea el diagrama y
+        asigna secuencias consecutivas en una transacción. Si una operación no es válida, se rechaza el grupo entero.
+        Reenviar un op_id ya guardado devuelve su secuencia sin duplicarlo. Las operaciones nuevas llegan por Realtime
+        a los miembros del diagrama.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/InviteRequest' }
-      responses:
-        '201':
-          description: Invitación creada
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Invite' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { $ref: '#/components/responses/NotFound' }
-  /invites/{token}/accept:
-    post:
-      summary: Acepta una invitación y añade al usuario como miembro
-      parameters:
-        - { name: token, in: path, required: true, schema: { type: string } }
+            schema:
+              type: object
+              required: [p_diagram_id, p_ops]
+              properties:
+                p_diagram_id: { type: string, format: uuid }
+                p_ops:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [op_id, op]
+                    properties:
+                      op_id: { type: string, format: uuid }
+                      op: { $ref: '#/components/schemas/Op' }
       responses:
         '200':
-          description: El usuario ya es miembro del diagrama
+          description: Secuencias de las operaciones, en el orden del grupo
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/DiagramSummary' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '410':
-          description: La invitación ha caducado
+              schema: { type: array, items: { type: integer, minimum: 1 } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /rpc/create_invite:
+    post:
+      operationId: create_invite
+      summary: Crea un enlace de invitación (solo el dueño de un diagrama no borrado)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_diagram_id, p_role]
+              properties:
+                p_diagram_id: { type: string, format: uuid }
+                p_role: { type: string, enum: [editor, viewer] }
+      responses:
+        '200':
+          description: Token de la invitación (64 caracteres hexadecimales), válido 7 días
           content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
+            application/json:
+              schema: { type: string, pattern: '^[0-9a-f]{64}$' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /rpc/accept_invite:
+    post:
+      operationId: accept_invite
+      summary: Acepta una invitación, añade al usuario como miembro y devuelve el diagrama
+      description: >
+        Quien ya es miembro conserva su rol. Un token desconocido y uno caducado dan el mismo 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_token]
+              properties:
+                p_token: { type: string }
+      responses:
+        '200':
+          description: Id del diagrama
+          content:
+            application/json:
+              schema: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
+    apiKey:
+      type: apiKey
+      in: header
+      name: apikey
+      description: Clave pública del proyecto (publishable)
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Token de acceso emitido por Supabase Auth
+      description: Token de la sesión de Supabase Auth
   schemas:
-    DiagramSummary:
+    Op:
       type: object
-      required: [id, title, kind, role, updatedAt]
+      required: [type]
+      description: Operación sobre el grafo; la valida validate_op con las mismas reglas que frontend/ops.js
       properties:
-        id: { type: string, format: uuid }
-        title: { type: string, maxLength: 120 }
-        kind: { type: string, enum: [flow, state] }
-        role: { type: string, enum: [owner, editor, viewer] }
-        updatedAt: { type: string, format: date-time }
-    InviteRequest:
-      type: object
-      required: [role]
-      properties:
-        role: { type: string, enum: [editor, viewer] }
-    Invite:
-      type: object
-      required: [url, role, expiresAt]
-      properties:
-        url: { type: string, format: uri }
-        role: { type: string, enum: [editor, viewer] }
-        expiresAt: { type: string, format: date-time }
-    Problem:
+        type:
+          type: string
+          enum: [addNode, updateNode, removeNode, addEdge, updateEdge, removeEdge, setMeta]
+      additionalProperties: true
+    Error:
       type: object
       properties:
-        type: { type: string }
-        title: { type: string }
-        status: { type: integer }
-        detail: { type: string }
+        code: { type: string, example: PT403 }
+        message:
+          type: string
+          enum: [no_session, forbidden, not_found, invite_invalid, diagram_deleted, invalid_op, op_limit]
+        details: { type: string }
   responses:
-    BadRequest:
-      description: Petición no válida
+    Error:
+      description: >
+        401 no_session (sin sesión) · 403 forbidden (rol insuficiente) · 404 not_found o invite_invalid (no existe o
+        no es miembro, sin distinguir) · 409 op_limit (tope de 5 000 operaciones) · 410 diagram_deleted (borrado) ·
+        422 invalid_op (operación, grupo o rol no válidos)
       content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
-    Unauthorized:
-      description: Falta el token o no es válido
-    NotFound:
-      description: No existe o el usuario no tiene acceso
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
 ```
 
-**Ejemplo: crear una invitación de editor**
+**Ejemplo: un gesto que añade un nodo y lo conecta**
 
 ```http
-POST /api/diagrams/8f1c2d4e-5b6a-4c7d-9e8f-0a1b2c3d4e5f/invites
+POST /rest/v1/rpc/apply_ops
+apikey: sb_publishable_...
 Authorization: Bearer eyJhbGciOi...
 Content-Type: application/json
 
-{ "role": "editor" }
-```
-
-```http
-HTTP/1.1 201 Created
-Content-Type: application/json
-
 {
-  "url": "https://<dominio>/invite/Qm9zcXVlLWRlLWVqZW1wbG8tMzItYnl0ZXM",
-  "role": "editor",
-  "expiresAt": "2026-10-08T10:00:00Z"
+  "p_diagram_id": "8f1c2d4e-5b6a-4c7d-9e8f-0a1b2c3d4e5f",
+  "p_ops": [
+    { "op_id": "0b6f5c1e-2d3a-4f5b-8c9d-1e2f3a4b5c6d",
+      "op": { "type": "addNode", "node": { "id": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f", "shape": "rect", "x": 0, "y": 100, "w": 140, "h": 52, "label": "Leer" } } },
+    { "op_id": "6a7b8c9d-0e1f-4a2b-9c3d-4e5f6a7b8c9d",
+      "op": { "type": "addEdge", "edge": { "id": "d4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f70", "from": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e", "to": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f", "label": "" } } }
+  ]
 }
 ```
 
-**Protocolo de colaboración (WebSocket `/ws/diagrams`).** La edición del contenido no va por REST sino
-por mensajes JSON:
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
 
-| Sentido | Mensaje | Contenido |
-|---|---|---|
-| Cliente → servidor | `hello` | JWT e id del diagrama |
-| Cliente → servidor | `op` | Operación con un id generado en el cliente |
-| Cliente → servidor | `auth` | JWT renovado |
-| Servidor → cliente | `snapshot` | Estado completo y su número de secuencia, al entrar |
-| Servidor → cliente | `ops` | Operaciones con número de secuencia y autor, incluidas las confirmaciones de las propias |
-| Servidor → cliente | `error` | Operación rechazada y motivo, o diagrama borrado (el servidor cierra la sala) |
+[41, 42]
+```
+
+Si el usuario es lector, la respuesta es `403` con `{"code": "PT403", "message": "forbidden", ...}` y el registro no cambia.
+
+**Canal de tiempo real (Supabase Realtime, Postgres Changes).** La edición en vivo no usa un protocolo propio: cada
+cliente se suscribe a las inserciones del registro de su diagrama.
+
+| Elemento | Valor |
+|---|---|
+| Canal | `diagram:<id>` |
+| Suscripción | `postgres_changes`, evento `INSERT`, tabla `public.diagram_ops`, filtro `diagram_id=eq.<id>` |
+| Mensaje | La fila nueva: `seq`, `op_id`, `user_id`, `op` y `created_at` |
+| Autorización | La RLS de `diagram_ops`: solo los miembros reciben filas; sin sesión, la suscripción se rechaza |
+| Apertura | Suscribir, esperar al mensaje `system` con estado `ok`, cargar el registro (`GET /rest/v1/diagram_ops`, de 1 000 en 1 000, por `seq`) y aplicar lo recibido mientras tanto con secuencia posterior |
+| Confirmación | El cliente da por confirmada su operación cuando llega por el canal con su `op_id` |
+| Hueco o cierre | Si falta una secuencia o se cierra el canal, la app pasa a solo lectura y pide recargar |
 
 ---
 

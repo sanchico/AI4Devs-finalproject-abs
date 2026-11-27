@@ -28,8 +28,8 @@ y la 2 cubre los grupos 5 a 8 (unas 2 h).
 
 ## 5. Modelo de datos y API: secciones 3 y 4 (0,75 h)
 
-- [ ] 5.1 Secciones 3.1 y 3.2: diagrama ER y tablas de entidades según `20261117120000_tablas.sql` (`last_seq`, `deleted_at`, `display_name`, `op_id` único por diagrama, `user_id` que admite null, índice único del dueño), más la publicación Realtime solo de `INSERT` y el borrado lógico. Quitar las instantáneas. Verificar columna a columna contra la migración.
-- [ ] 5.2 Sección 4: OpenAPI de `POST /rest/v1/rpc/apply_ops`, `create_invite` y `accept_invite`, con cabeceras, cuerpo, respuesta y errores (403/404/409/410/422), un ejemplo de petición y respuesta, y la tabla del canal Realtime. Verificar los nombres de los parámetros y los errores en las migraciones, y que el YAML se analiza sin errores (`npx -y @redocly/cli lint` o un parser de YAML).
+- [x] 5.1 Secciones 3.1 y 3.2: diagrama ER y tablas de entidades según `20261117120000_tablas.sql` (`last_seq`, `deleted_at`, `display_name`, `op_id` único por diagrama, `user_id` que admite null, índice único del dueño), más la publicación Realtime solo de `INSERT` y el borrado lógico. Quitar las instantáneas. Verificar columna a columna contra la migración.
+- [x] 5.2 Sección 4: OpenAPI de `POST /rest/v1/rpc/apply_ops`, `create_invite` y `accept_invite`, con cabeceras, cuerpo, respuesta y errores (403/404/409/410/422), un ejemplo de petición y respuesta, y la tabla del canal Realtime. Verificar los nombres de los parámetros y los errores en las migraciones, y que el YAML se analiza sin errores (`npx -y @redocly/cli lint` o un parser de YAML).
 
 ## 6. Historias, tickets y PR: secciones 5 a 7 (0,75 h)
 
