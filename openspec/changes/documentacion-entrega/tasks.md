@@ -39,7 +39,7 @@ y la 2 cubre los grupos 5 a 8 (unas 2 h).
 
 ## 7. Capturas: sección 1.3 (0,5 h)
 
-- [ ] 7.1 Tomar 4 o 5 capturas con la skill `run-trazo-mermaid` (ejemplo, formas reconocidas, «Mis diagramas», dos usuarios en el mismo diagrama y aviso de solo lectura o sin conexión) en `docs/img/` y enlazarlas en 1.3 con el recorrido. Verificar que cada imagen enlazada existe y que no muestra correos reales ni claves.
+- [x] 7.1 Tomar 4 o 5 capturas con la skill `run-trazo-mermaid` (ejemplo, formas reconocidas, «Mis diagramas», dos usuarios en el mismo diagrama y aviso de solo lectura o sin conexión) en `docs/img/` y enlazarlas en 1.3 con el recorrido. Verificar que cada imagen enlazada existe y que no muestra correos reales ni claves.
 
 ## 8. prompts.md y revisión final (0,5 h)
 

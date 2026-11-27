@@ -154,6 +154,23 @@ lo lleva al portapapeles para pegarlo en GitHub, Notion, Obsidian o la documenta
 
 ![Panel de entrada con correo, contraseña, «Entrar» y «Crear cuenta»](docs/img/recorrido-4-entrar.png)
 
+**5. Mis diagramas.** Tras entrar, la lista muestra los diagramas propios y compartidos, del más reciente al más antiguo.
+Desde aquí se crea uno nuevo eligiendo el tipo, y cada fila se abre, se renombra o se borra (borrar solo puede el dueño).
+Dentro de un diagrama, «Compartir» copia el enlace de invitación.
+
+![Lista «Mis diagramas» con el selector de tipo, «Nuevo» y una fila con «Renombrar» y «Borrar»](docs/img/recorrido-5-lista.png)
+
+**6. Dibujar a la vez.** Con el enlace, otra persona entra como editora y cada una ve lo que dibuja la otra en menos de un
+segundo, con el mismo código Mermaid. El indicador «Editando» confirma que hay conexión.
+
+![Dos navegadores: el usuario A dibuja un rectángulo y el usuario B lo ve en su lienzo y en su vista previa](docs/img/recorrido-6-dos-usuarios.png)
+
+**7. Solo lectura.** Un lector ve el diagrama y los cambios de los demás, pero los botones de edición están desactivados y
+dibujar solo muestra el motivo. Si se corta la conexión, el lienzo pasa igualmente a solo lectura con «Sin conexión:
+recarga la página».
+
+![Un lector ve el diagrama con el aviso «Solo lectura: tu rol no permite editar» y los botones desactivados](docs/img/recorrido-7-lector.png)
+
 ### **1.4. Instrucciones de instalación:**
 > Documenta de manera precisa las instrucciones para instalar y poner en marcha el proyecto en local (librerías, backend, frontend, servidor, base de datos, migraciones y semillas de datos, etc.)
 
