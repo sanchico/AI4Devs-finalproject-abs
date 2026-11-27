@@ -6,13 +6,13 @@ y la 2 cubre los grupos 5 a 8 (unas 2 h).
 ## 1. Correcciones previas y comprobación del estado (0,25 h)
 
 - [x] 1.1 Corregir en `CLAUDE.md` y `docs/PRD-MVP.md` la frase sobre `set_member_role`: no existe ni en el backend ni en la interfaz. Verificar con `grep -rn "set_member_role" CLAUDE.md docs/PRD-MVP.md` que ninguna línea lo da por implementado.
-- [ ] 1.2 Ejecutar `node --test "frontend/**/*.test.js"` y, con el Supabase local arrancado, `npm run test:backend`, y anotar el número de tests de cada conjunto para citarlo en 2.6. Verificar que los dos salen en verde.
+- [x] 1.2 Ejecutar `node --test "frontend/**/*.test.js"` y, con el Supabase local arrancado, `npm run test:backend`, y anotar el número de tests de cada conjunto para citarlo en 2.6. Verificar que los dos salen en verde.
 
 ## 2. Cabecera, ficha y producto: secciones 0 y 1 (0,75 h)
 
-- [ ] 2.1 Cabecera y 0.4: quitar el aviso «el MVP no está implementado» y el del cambio de plan, y poner la URL de Pages, cómo crear cuenta (confirmación por correo) y cómo probar con dos usuarios. Verificar que la URL responde 200 con `curl -sI`.
-- [ ] 2.2 Sección 1.2: estado real de cada funcionalidad, recortes declarados (enlaces solo de editor, sin interfaz para roles ni restaurar, la lista sin rol) y «sin conexión» limitado al modo de un usuario. Verificar cada fila contra `lista.js`, `gestion-supabase.js` y `avisos.js`.
-- [ ] 2.3 Sección 1.4: quitar «MVP (previsto)» (Java, Maven, `docker compose`, `mvn`) y «mientras no haya botón Nuevo», y añadir el apartado de probar con dos usuarios (`npm run preparar:diagrama` o «Compartir»). Verificar que cada comando citado existe en `package.json` o en `CLAUDE.md`.
+- [x] 2.1 Cabecera y 0.4: quitar el aviso «el MVP no está implementado» y el del cambio de plan, y poner la URL de Pages, cómo crear cuenta (confirmación por correo) y cómo probar con dos usuarios. Verificar que la URL responde 200 con `curl -sI`.
+- [x] 2.2 Sección 1.2: estado real de cada funcionalidad, recortes declarados (enlaces solo de editor, sin interfaz para roles ni restaurar, la lista sin rol) y «sin conexión» limitado al modo de un usuario. Verificar cada fila contra `lista.js`, `gestion-supabase.js` y `avisos.js`.
+- [x] 2.3 Sección 1.4: quitar «MVP (previsto)» (Java, Maven, `docker compose`, `mvn`) y «mientras no haya botón Nuevo», y añadir el apartado de probar con dos usuarios (`npm run preparar:diagrama` o «Compartir»). Verificar que cada comando citado existe en `package.json` o en `CLAUDE.md`.
 
 ## 3. Arquitectura: secciones 2.1 a 2.4 (1 h)
 

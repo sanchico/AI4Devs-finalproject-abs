@@ -9,15 +9,13 @@
 6. [Tickets de trabajo](#6-tickets-de-trabajo)
 7. [Pull requests](#7-pull-requests)
 
-**Estado del proyecto (1 oct 2026):** existe un prototipo funcional que solo usa el navegador
-(commit `5ea5e8a`). El MVP descrito en este documento está diseñado y planificado en
-[docs/PRD-MVP.md](docs/PRD-MVP.md), pero todavía no está implementado. Las secciones marcadas como
-*pendiente* se completarán durante el desarrollo.
+**Estado del proyecto (27 nov 2026):** el MVP de [docs/PRD-MVP.md](docs/PRD-MVP.md) (v0.7) está implementado y
+publicado en **https://sanchico.github.io/AI4Devs-finalproject-abs/**. El frontend es una app estática en módulos ES
+sin build, y el backend es Supabase (PostgreSQL con RLS, funciones de servidor y Realtime), sin servidor propio. Los
+recortes decididos durante el desarrollo se indican en cada sección. La historia completa, sesión a sesión y con los
+prompts literales, está en [docs/bitacora.md](docs/bitacora.md).
 
-> **Cambio de plan (13 nov 2026):** el PRD v0.7 sustituye el backend en Spring Boot por Supabase
-> (PostgreSQL con RLS, funciones y Realtime). Las secciones 2, 3, 4 y 6 todavía describen el diseño con
-> Spring Boot, que queda como mejora futura en [docs/PRD-backend-java.md](docs/PRD-backend-java.md); se
-> reescribirán en el bloque P2.
+![La app desplegada: lienzo con un diagrama de flujo a la izquierda y vista previa Mermaid a la derecha](docs/img/app-desplegada.png)
 
 ---
 
@@ -46,7 +44,15 @@ usuarios pueden dibujar a la vez en el mismo diagrama y todos ven el mismo resul
 
 > Puede ser pública o privada, en cuyo caso deberás compartir los accesos de manera segura. Puedes enviarlos a [alvaro@lidr.co](mailto:alvaro@lidr.co) usando algún servicio como [onetimesecret](https://onetimesecret.com/).
 
-*Pendiente:* se publicará en la sesión 8 del plan (despliegue en un servicio de contenedores).
+**https://sanchico.github.io/AI4Devs-finalproject-abs/** (GitHub Pages, pública).
+
+- **Sin cuenta:** al abrirla aparece un diagrama de ejemplo para un solo usuario, sin red. Se puede dibujar, editar y
+  copiar el Mermaid.
+- **Con cuenta:** «Mis diagramas» pide correo y contraseña. «Crear cuenta» envía un correo de confirmación; tras
+  confirmarlo se entra con la contraseña elegida. Desde la lista se crean diagramas («Nuevo») y se comparten
+  («Compartir» copia un enlace de invitación como editor).
+- **Probar la colaboración:** con dos cuentas, el dueño pulsa «Compartir» y la segunda abre el enlace en otro navegador
+  o dispositivo (por ejemplo, una tablet con lápiz). Los dos ven los trazos del otro en menos de un segundo.
 
 ### 0.5. URL o archivo comprimido del repositorio
 
@@ -83,7 +89,8 @@ actualiza con cada trazo.
 **Valor:**
 - Un diagrama dibujado a mano queda convertido en texto versionable, que se puede pegar en GitHub,
   GitLab, Notion, Obsidian o en la documentación de un proyecto.
-- El reconocimiento es local: instantáneo, gratuito y funciona sin conexión.
+- El reconocimiento es local: instantáneo y gratuito. El diagrama de ejemplo, de un solo usuario, funciona sin
+  conexión; los diagramas compartidos necesitan red.
 - Varias personas pueden construir el diagrama juntas, cada una desde su tablet, en una reunión, una
   clase o una sesión de diseño.
 
@@ -96,24 +103,26 @@ y analistas o product managers que capturan procesos en talleres.
 
 | Funcionalidad | Descripción | Estado |
 |---|---|---|
-| Dibujo con lápiz | El lápiz dibuja y el dedo mueve nodos; con ratón, un botón elige si dibuja o mueve | Prototipo |
-| Tipo de diagrama | Flujo (proceso, decisión, inicio/fin) o estados UML (estado, elección, inicio/fin `[*]`). El tipo limita las formas que se reconocen | Prototipo |
-| Reconocimiento de formas | Un trazo cerrado se clasifica como rectángulo, rombo o elipse con dos métricas geométricas, en el dispositivo | Prototipo |
-| Conectores | Un trazo abierto que empieza en una forma y acaba en otra crea una arista dirigida | Prototipo |
-| Etiquetas | Un toque sobre un nodo o un conector permite editar su texto o borrarlo | Prototipo |
-| Código Mermaid en vivo | Panel con la vista previa renderizada, el código y un botón para copiarlo | Prototipo |
-| Cuentas de usuario | Registro e inicio de sesión con email y contraseña (Supabase Auth). Se puede dibujar sin cuenta; para guardar hace falta | MVP |
-| Mis diagramas | Lista de diagramas propios y compartidos, con su título y su rol; crear, abrir, renombrar y borrar. Cada diagrama tiene su ruta, así que recargar vuelve a él | MVP |
-| Colaboración en tiempo real | Varios usuarios dibujan a la vez en el mismo diagrama y ven los cambios de los demás en menos de un segundo | MVP |
-| Invitaciones | El dueño comparte un enlace que añade a otro usuario como editor o como lector | MVP |
-| Deshacer por usuario | Cada persona deshace solo sus propios cambios | MVP |
-| Persistencia | Lo confirmado se guarda en el servidor: al volver otro día el diagrama está intacto. Si se corta la conexión, la app lo avisa y se recarga la página | MVP |
+| Dibujo con lápiz | El lápiz dibuja y el dedo mueve nodos; con ratón, un botón elige si dibuja o mueve | Hecho |
+| Tipo de diagrama | Flujo (proceso, decisión, inicio/fin) o estados UML (estado, elección, inicio/fin `[*]`). El tipo limita las formas que se reconocen y se fija al crear el diagrama | Hecho |
+| Reconocimiento de formas | Un trazo cerrado se clasifica como rectángulo, rombo o elipse con dos métricas geométricas, en el dispositivo. Con trazos reales del S Pen acierta al menos el 90 % por forma | Hecho |
+| Conectores | Un trazo abierto que empieza en una forma y acaba en otra crea una arista dirigida | Hecho |
+| Etiquetas | Un toque sobre un nodo o un conector permite editar su texto (hasta 200 caracteres) o borrarlo | Hecho |
+| Código Mermaid en vivo | Panel con la vista previa renderizada, el código y un botón para copiarlo | Hecho |
+| Cuentas de usuario | Registro con confirmación por correo e inicio de sesión con correo y contraseña (Supabase Auth). Sin cuenta se usa el diagrama de ejemplo, sin guardar | Hecho |
+| Mis diagramas | Lista de los diagramas propios y compartidos, del más reciente al más antiguo; crear (eligiendo el tipo), abrir, renombrar y borrar (solo el dueño). Cada diagrama tiene su ruta (`#/d/<id>`), así que recargar vuelve a él | Hecho. La lista no muestra el rol ni hay botón para restaurar un borrado |
+| Colaboración en tiempo real | Varios usuarios dibujan a la vez en el mismo diagrama y ven los cambios de los demás en menos de un segundo (p95 medido contra el proyecto remoto: 538–579 ms) | Hecho |
+| Invitaciones | El dueño copia un enlace (válido 7 días, reutilizable) que añade a quien lo abre como editor | Hecho solo como editor. El servidor admite invitar como lector, pero la interfaz no lo ofrece |
+| Roles | Dueño, editor y lector. El lector ve el diagrama en solo lectura y el servidor rechaza sus cambios | Hecho. Cambiar el rol de un miembro (`set_member_role`) se recortó |
+| Deshacer por usuario | Cada persona deshace solo sus propios cambios | Hecho |
+| Persistencia | Lo confirmado se guarda en el servidor: al volver otro día el diagrama está intacto. Si se corta la conexión, la app pasa a solo lectura con el aviso «Sin conexión: recarga la página» | Hecho |
 | Presencia | Se ve quién está conectado al diagrama | v2 |
 | Recuperación tras cortes | Al volver la conexión, el cliente reconecta solo y recibe los cambios que se ha perdido | v2 |
 
 Queda para después del MVP (ver [docs/PRD-MVP.md](docs/PRD-MVP.md)): presencia y recuperación tras
-cortes (segunda versión), nuevos tipos de diagrama (clases UML, entidad-relación, secuencia y el resto
-de tipos de Mermaid), pan y zoom, escritura a mano para las etiquetas e importación de código Mermaid.
+cortes (segunda versión), cambiar el rol de un miembro y restaurar diagramas desde la interfaz, nuevos tipos de diagrama
+(clases UML, entidad-relación, secuencia y el resto de tipos de Mermaid), pan y zoom, escritura a mano para las etiquetas
+e importación de código Mermaid.
 
 ### **1.3. Diseño y experiencia de usuario:**
 
@@ -133,8 +142,10 @@ de tipos de Mermaid), pan y zoom, escritura a mano para las etiquetas e importac
 ### **1.4. Instrucciones de instalación:**
 > Documenta de manera precisa las instrucciones para instalar y poner en marcha el proyecto en local (librerías, backend, frontend, servidor, base de datos, migraciones y semillas de datos, etc.)
 
-**Prototipo actual (frontend y backend local).** El frontend no tiene dependencias ni build: basta con servir
-la carpeta `frontend/` con cualquier servidor HTTP estático (requiere Node).
+Requisitos: Node 22 o superior. Para el backend local, además, Docker en marcha.
+
+**Frontend.** No tiene dependencias ni build: basta con servir la carpeta `frontend/` con cualquier servidor HTTP
+estático.
 
 ```bash
 npx -y http-server -p 8000 -s -c-1 frontend
@@ -150,37 +161,38 @@ Tests del frontend (Node 22 o superior, sin instalar nada):
 node --test "frontend/**/*.test.js"
 ```
 
-Backend en local (Supabase, bloques S1 y S2). Hace falta Docker en marcha; desde la raíz del repositorio:
+**Backend local (Supabase).** Las migraciones de `supabase/migrations/` crean el esquema, las políticas RLS y las
+funciones de servidor. Desde la raíz del repositorio:
 
 ```bash
-npm install
-npx supabase start       # la primera vez descarga las imágenes
+npm install              # supabase-js, postgres y la CLI de Supabase (solo para los tests y los scripts)
+npx supabase start       # la primera vez descarga las imágenes de Docker
 npm run test:backend     # node --test sobre supabase/tests
 ```
 
-`npx supabase db reset` vuelve a aplicar las migraciones desde cero y `npx supabase stop` apaga el entorno. Los
-tests apuntan solo al entorno local.
+`npx supabase db reset` vuelve a aplicar las migraciones desde cero y `npx supabase stop` apaga el entorno. Los tests
+apuntan solo al entorno local. No hay semillas: cada test prepara sus datos con `supabase/tests/helpers/datos.js`.
 
-La app abre un diagrama compartido del proyecto remoto con `http://localhost:8000/#/d/<id>` (pide entrar con correo y
-contraseña); sin ruta es la de un solo usuario, como antes. Mientras no haya botón de «Nuevo», `npm run preparar:diagrama`
-crea un diagrama con los usuarios A y B de la medida y escribe el enlace (necesita `supabase/.env.remoto`).
+**A qué backend se conecta la app.** `frontend/config.js` lleva la URL y la clave pública del proyecto remoto (la clave
+pública no es un secreto: la barrera es la RLS). Para usar el Supabase local, se cambian esos dos valores por los que
+muestra `npx supabase status`.
 
-El proyecto remoto ya existe (adelantado de D1). Se enlaza con `npx supabase link --project-ref <ref>` y las
-migraciones se suben con `npx supabase db push`. Para medir cuánto tarda una operación en llegar a otro
-miembro, copia `supabase/.env.ejemplo` como `supabase/.env.remoto`, rellénalo y ejecuta `npm run medir:latencia`.
-La medida de la sesión 9 dio un p95 de unos 560 ms.
+**Proyecto remoto.** Se enlaza con `npx supabase login` y `npx supabase link --project-ref <ref>`, y las migraciones se
+suben con `npx supabase db push`. La contraseña de la base de datos no se guarda en el repositorio. En Authentication →
+URL Configuration, la «Site URL» y las redirecciones deben incluir la URL de la app (la publicada y
+`http://localhost:8000/`) para que el enlace de confirmación del correo vuelva a ella.
 
-**MVP (previsto).** *Pendiente de confirmar al implementarlo.* Requisitos: Java 21, Maven 3.9,
-Docker y una cuenta de Supabase.
+**Probar con dos usuarios.**
 
-1. Crear un proyecto en Supabase y copiar su URL, su clave pública y la cadena de conexión de la base
-   de datos.
-2. Copiar `backend/.env.example` a `backend/.env` y rellenar esas variables.
-3. Arrancar PostgreSQL en local: `docker compose up -d`.
-4. Arrancar el backend: `mvn -f backend spring-boot:run`. Flyway aplica las migraciones al arrancar.
-5. Abrir `http://localhost:8080`: el backend sirve también el frontend.
-6. Ejecutar los tests: `node --test "frontend/**/*.test.js"` (frontend) y `mvn -f backend verify`
-   (backend, necesita Docker para Testcontainers).
+1. Servir `frontend/` y abrir `http://localhost:8000` en dos navegadores (o uno normal y otro privado).
+2. En cada uno, «Mis diagramas» → «Crear cuenta» con un correo distinto, y confirmar el correo.
+3. Con el primero: «Nuevo», y después «Compartir», que copia el enlace de invitación.
+4. Abrir ese enlace con el segundo: queda como editor y entra en el diagrama. Lo que dibuja cada uno aparece en el otro.
+
+Para no crear cuentas, `npm run preparar:diagrama` crea un diagrama con los usuarios A y B de la medida de latencia, lo
+comparte y escribe el enlace (necesita `supabase/.env.remoto`, que se crea a partir de `supabase/.env.ejemplo`;
+`-- --rol viewer` lo comparte como lector). La misma configuración sirve para `npm run medir:latencia`, que mide cuánto
+tarda una operación en llegar a otro miembro.
 
 ---
 
