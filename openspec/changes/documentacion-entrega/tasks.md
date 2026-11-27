@@ -5,7 +5,7 @@ y la 2 cubre los grupos 5 a 8 (unas 2 h).
 
 ## 1. Correcciones previas y comprobación del estado (0,25 h)
 
-- [ ] 1.1 Corregir en `CLAUDE.md` y `docs/PRD-MVP.md` la frase sobre `set_member_role`: no existe ni en el backend ni en la interfaz. Verificar con `grep -rn "set_member_role" CLAUDE.md docs/PRD-MVP.md` que ninguna línea lo da por implementado.
+- [x] 1.1 Corregir en `CLAUDE.md` y `docs/PRD-MVP.md` la frase sobre `set_member_role`: no existe ni en el backend ni en la interfaz. Verificar con `grep -rn "set_member_role" CLAUDE.md docs/PRD-MVP.md` que ninguna línea lo da por implementado.
 - [ ] 1.2 Ejecutar `node --test "frontend/**/*.test.js"` y, con el Supabase local arrancado, `npm run test:backend`, y anotar el número de tests de cada conjunto para citarlo en 2.6. Verificar que los dos salen en verde.
 
 ## 2. Cabecera, ficha y producto: secciones 0 y 1 (0,75 h)

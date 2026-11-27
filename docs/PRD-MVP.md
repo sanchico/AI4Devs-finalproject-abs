@@ -221,7 +221,7 @@ además un diagrama borrado.
 | `rpc/create_diagram(kind)` | Crea el diagrama vacío ("Diagrama sin título", del tipo indicado) y a su dueño como miembro |
 | `rpc/create_invite(diagram_id, role)` | Crea una invitación con token de 32 bytes y caducidad de 7 días |
 | `rpc/accept_invite(token)` | Añade al usuario como miembro si la invitación no ha caducado |
-| `rpc/set_member_role(diagram_id, user_id, role)` | Cambia el rol de un miembro a `editor` o `viewer` (solo el dueño; el rol del dueño no cambia) |
+| `rpc/set_member_role(diagram_id, user_id, role)` | Cambia el rol de un miembro a `editor` o `viewer` (solo el dueño; el rol del dueño no cambia). **No implementada** (recortada en la sesión 11) |
 | `rpc/apply_op(diagram_id, op_id, op)` | Autoriza, numera y guarda una operación; devuelve su secuencia |
 | Canal Realtime `diagram:{id}` | `INSERT` de `diagram_ops` filtrado por diagrama |
 
@@ -345,7 +345,7 @@ operaciones pendientes reciben el mismo registro ordenado y acaban con el mismo 
   un solo usuario. **Hecho después** (change `gestion-diagramas-minima`, con tope de 2,5 h para F5): la lista de
   diagramas (`#/lista`), «Nuevo», «Compartir» (enlace de editor), la aceptación por `#/i/<token>`, y renombrar y borrar desde la lista (la decisión de
   corte los dejó entrar), probados en el navegador con dos usuarios. **Recortado de F5:** `set_member_role` con su
-  lista de miembros no tiene interfaz (el backend lo soporta y está probado), ni hay botón de restaurar. D1 (despliegue) está hecho y el
+  lista de miembros no está implementado (ni la función ni la interfaz), ni hay botón de restaurar. D1 (despliegue) está hecho y el
   test de Realtime de S3 también (change `realtime-con-rls`).
 - Al abrir: primero se suscribe y guarda en espera lo que llegue; después carga el registro y aplica lo
   que esté en espera con secuencia posterior. La suscripción se da por hecha cuando llega el mensaje
@@ -363,7 +363,7 @@ llamadas de la sección 5. Diferencias:
 
 - Quien tiene abierto un diagrama que se borra ve el aviso al enviar su siguiente operación o al recargar,
   no al momento.
-- **Cambiar el rol de un miembro (0,5 h).** `set_member_role(p_diagram_id, p_user_id, p_role)`, del mismo
+- **Cambiar el rol de un miembro (0,5 h). No implementado** (recortado en la sesión 11). `set_member_role(p_diagram_id, p_user_id, p_role)`, del mismo
   estilo que las de S2: solo el dueño (403 a los demás, 410 si el diagrama está borrado), 404 si el usuario
   no es miembro, 422 si el rol no es `editor` ni `viewer` o si se intenta cambiar el del dueño, e idempotente.
   `apply_op` ya comprueba el rol en cada llamada, así que el cambio vale desde la siguiente operación. En la
