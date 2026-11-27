@@ -16,10 +16,10 @@ y la 2 cubre los grupos 5 a 8 (unas 2 h).
 
 ## 3. Arquitectura: secciones 2.1 a 2.4 (1 h)
 
-- [ ] 3.1 Sección 2.1: diagrama Mermaid nuevo (navegador → supabase-js → `apply_ops` en PostgreSQL → Realtime → otros clientes; Auth; Pages) y patrón, beneficios y sacrificios para Supabase, con la mejora Java enlazada una sola vez. Verificar que el bloque `mermaid` se renderiza (vista previa de GitHub o `mermaid.live`).
-- [ ] 3.2 Sección 2.2: tabla de componentes con los módulos reales del frontend y las piezas de Supabase; se mantiene la nota de actualizar mermaid.js y se añade el SRI de supabase-js 2.119.0. Verificar los nombres con `ls frontend` y las versiones con `grep "<script" frontend/index.html`.
-- [ ] 3.3 Sección 2.3: árbol real (`frontend/` con todos sus módulos, `supabase/` con migrations, tests y scripts, `.github/workflows/`, `openspec/`, `docs/`), sin el árbol previsto, y la cadena de dependencias de los módulos actualizada. Verificar contra `git ls-files` que no falta ni sobra ninguna carpeta.
-- [ ] 3.4 Sección 2.4: diagrama de infraestructura (GitHub → `pages.yml` → Pages; `ci.yml` informativo; Supabase remoto con `db push` manual) y los pasos manuales de Pages y Auth. Verificar contra `.github/workflows/*.yml`.
+- [x] 3.1 Sección 2.1: diagrama Mermaid nuevo (navegador → supabase-js → `apply_ops` en PostgreSQL → Realtime → otros clientes; Auth; Pages) y patrón, beneficios y sacrificios para Supabase, con la mejora Java enlazada una sola vez. Verificar que el bloque `mermaid` se renderiza (vista previa de GitHub o `mermaid.live`).
+- [x] 3.2 Sección 2.2: tabla de componentes con los módulos reales del frontend y las piezas de Supabase; se mantiene la nota de actualizar mermaid.js y se añade el SRI de supabase-js 2.119.0. Verificar los nombres con `ls frontend` y las versiones con `grep "<script" frontend/index.html`.
+- [x] 3.3 Sección 2.3: árbol real (`frontend/` con todos sus módulos, `supabase/` con migrations, tests y scripts, `.github/workflows/`, `openspec/`, `docs/`), sin el árbol previsto, y la cadena de dependencias de los módulos actualizada. Verificar contra `git ls-files` que no falta ni sobra ninguna carpeta.
+- [x] 3.4 Sección 2.4: diagrama de infraestructura (GitHub → `pages.yml` → Pages; `ci.yml` informativo; Supabase remoto con `db push` manual) y los pasos manuales de Pages y Auth. Verificar contra `.github/workflows/*.yml`.
 
 ## 4. Seguridad y tests: secciones 2.5 y 2.6 (0,5 h)
 

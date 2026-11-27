@@ -201,74 +201,78 @@ tarda una operación en llegar a otro miembro.
 ### **2.1. Diagrama de arquitectura:**
 > Usa el formato que consideres más adecuado para representar los componentes principales de la aplicación y las tecnologías utilizadas. Explica si sigue algún patrón predefinido, justifica por qué se ha elegido esta arquitectura, y destaca los beneficios principales que aportan al proyecto y justifican su uso, así como sacrificios o déficits que implica.
 
-Arquitectura prevista para el MVP:
-
 ```mermaid
 flowchart LR
-  subgraph Cliente["Navegador (tablet o PC)"]
+  subgraph Cliente["Navegador (tablet o PC), servido por GitHub Pages"]
     IN["Entrada<br/>Pointer Events"] --> REC["Reconocedor<br/>local"]
-    REC --> OPS["Modelo de<br/>operaciones"]
-    OPS --> CANVAS["Render<br/>canvas"]
-    OPS --> GEN["Generador<br/>Mermaid"]
+    REC --> MOD["Modelo y<br/>operaciones"]
+    MOD --> CANVAS["Render<br/>canvas"]
+    MOD --> GEN["Generador<br/>Mermaid"]
     GEN --> PREV["Vista previa<br/>mermaid.js"]
-    OPS <--> COLLAB["Cliente<br/>colaborativo"]
-    SB["supabase-js"]
-  end
-  subgraph Servidor["Contenedor Spring Boot (Java 21)"]
-    WS["Servidor de colaboración<br/>WebSocket"]
-    API["API REST"]
-    SEC["Spring Security<br/>valida el JWT"]
-    STATIC["Frontend<br/>estático"]
+    MOD <--> COLLAB["Cola colaborativa<br/>collab.js"]
+    COLLAB <--> SB["supabase-js"]
   end
   subgraph Supabase
-    AUTH["Supabase Auth"]
-    DB[("PostgreSQL")]
+    AUTH["Auth"]
+    REST["PostgREST<br/>/rest/v1"]
+    DB[("PostgreSQL<br/>RLS y funciones")]
+    RT["Realtime<br/>Postgres Changes"]
   end
-  SB -- "login" --> AUTH
-  COLLAB <-- "operaciones JSON" --> WS
-  SB -. "JWT" .-> API
-  WS --- SEC
-  API --- SEC
-  SEC -. "claves públicas (JWKS)" .-> AUTH
-  WS --> DB
-  API --> DB
+  SB -- "correo y contraseña" --> AUTH
+  SB -- "apply_ops: un gesto por llamada" --> REST
+  SB -- "carga del registro" --> REST
+  REST --> DB
+  DB -- "INSERT en diagram_ops" --> RT
+  RT -- "operaciones numeradas, solo a miembros" --> SB
 ```
 
-**Patrón:** cliente con lógica de dominio local y **servidor autoritativo** de colaboración, dentro de
-un monolito modular en Spring Boot.
+**Patrón:** cliente con la lógica de dominio en local y un **registro de operaciones ordenado por el servidor**. No hay
+servidor propio: el backend es Supabase, y la lógica de servidor son funciones de PostgreSQL.
 
-- El **cliente** hace todo lo que tiene que ser instantáneo: capturar el trazo, reconocerlo, convertirlo
-  en una operación sobre el grafo, aplicarla y generar el Mermaid.
-- El **servidor** es la autoridad sobre el estado compartido. Para cada diagrama abierto mantiene una
-  sala en memoria; valida cada operación (formato, permisos, que los elementos existan), le asigna un
-  número de secuencia, la guarda y la reenvía al resto de clientes.
-- Si dos usuarios cambian el mismo campo a la vez, prevalece el último en el orden del servidor
-  (*last-writer-wins*). Los cambios sobre elementos distintos no entran en conflicto.
-- **Supabase** aporta la autenticación y la base de datos gestionadas.
+- El **cliente** hace todo lo que tiene que ser instantáneo: capturar el trazo, reconocerlo, convertirlo en una operación
+  sobre el grafo (`addNode`, `updateEdge`, `setMeta`…), aplicarla y generar el Mermaid. Lo que se ve es siempre el
+  registro confirmado más las operaciones propias aún pendientes, así que dibujar no espera a la red.
+- **PostgreSQL ordena y autoriza.** Cada gesto viaja en una llamada a la función `apply_ops`, que comprueba el rol del
+  usuario y la forma de cada operación, bloquea el diagrama, les da números de secuencia consecutivos y las guarda en
+  `diagram_ops`. El servidor **no interpreta el grafo**: `apply(op)` solo existe en JavaScript (`frontend/ops.js`).
+- **Realtime reparte.** Cada fila nueva de `diagram_ops` llega por Postgres Changes a los miembros del diagrama (la RLS
+  filtra quién la recibe). Todos los clientes aplican el mismo registro en el mismo orden y llegan al mismo grafo.
+- **Conflictos:** si dos usuarios cambian el mismo campo, gana el último en el orden del servidor (*last-writer-wins*
+  por campo). Una operación sobre un elemento ya borrado se descarta igual en todos los clientes.
+- **Auth** gestiona el registro, la confirmación por correo y las sesiones; PostgREST expone las funciones como
+  `POST /rest/v1/rpc/<función>` y las lecturas de tablas, siempre bajo RLS.
 
 **Por qué esta arquitectura:**
-- **Reconocimiento local, sin IA por trazo.** Un modelo de lenguaje por trazo sería lento (segundos por
-  llamada), caro e inestable, porque podría reinterpretar el diagrama entero cada vez. Un reconocedor
-  geométrico acotado por el tipo de diagrama responde en milisegundos y siempre igual.
-- **Modelo de grafo, no de dibujo.** Los conectores son aristas entre nodos. Por eso el Mermaid se genera
-  recorriendo el grafo, y por eso colaborar consiste en compartir operaciones pequeñas y sin ambigüedad
-  ("añadir nodo", "cambiar etiqueta"), no trazos ni imágenes.
-- **Servidor autoritativo con *last-writer-wins* por campo** en lugar de CRDT o transformación
-  operacional. El modelo es un grafo con campos discretos, no un texto largo que editar a la vez, así
-  que basta con ordenar las operaciones.
-- **Supabase Auth** resuelve el registro, las sesiones y las contraseñas; el backend solo valida el token.
+- **Reconocimiento local, sin IA por trazo.** Un modelo de lenguaje por trazo sería lento (segundos por llamada), caro e
+  inestable, porque podría reinterpretar el diagrama entero cada vez. Un reconocedor geométrico acotado por el tipo de
+  diagrama responde en milisegundos y siempre igual.
+- **Modelo de grafo, no de dibujo.** Los conectores son aristas entre nodos. Por eso el Mermaid se genera recorriendo el
+  grafo, y por eso colaborar consiste en compartir operaciones pequeñas y sin ambigüedad, no trazos ni imágenes.
+- **Registro ordenado con *last-writer-wins* por campo** en lugar de CRDT o transformación operacional. El modelo es un
+  grafo con campos discretos, no un texto largo editado a la vez: basta con que todos apliquen las mismas operaciones en
+  el mismo orden.
+- **Supabase en lugar de un servidor propio** (PRD v0.7). El plan inicial era un monolito en Spring Boot con WebSocket;
+  dejó de caber en el presupuesto del curso cuando el primer bloque costó un 75 % más de lo previsto. Con Supabase, la
+  autenticación, la base de datos, la API y el reparto en tiempo real ya existen, y el trabajo de backend se reduce al
+  esquema, las políticas RLS y unas pocas funciones. El diseño con Spring Boot queda como posible mejora en
+  [docs/PRD-backend-java.md](docs/PRD-backend-java.md).
 
-**Beneficios:** respuesta inmediata al dibujar; funciona sin conexión para dibujar; mensajes de red de
-pocos bytes; una sola implementación de las reglas de permisos, en el servidor; una única URL para la
-app, la API y el WebSocket.
+**Beneficios:** respuesta inmediata al dibujar; mensajes de red de pocos bytes; una sola implementación de las reglas del
+grafo (en JavaScript) y una sola de los permisos (en PostgreSQL); sin servidor que mantener ni desplegar; el frontend se
+publica como archivos estáticos.
 
 **Sacrificios y déficits:**
-- La lógica de aplicar operaciones existe dos veces, en JavaScript y en Java, y ambas deben dar el mismo
-  resultado. Se mitiga con casos de prueba compartidos que ejecutan los dos lados.
-- Las salas viven en memoria de una sola instancia: no escala horizontalmente sin añadir un broker.
-- Si dos personas editan la misma etiqueta a la vez, una de las dos ediciones se pierde.
-- Dependencia de un proveedor externo (Supabase) para la autenticación y la base de datos.
-- Dos lenguajes en el proyecto (JavaScript y Java).
+- **La RLS es la única barrera.** Un error en una política expondría diagramas ajenos. Se mitiga con tests de permisos
+  contra un Supabase real (usuario ajeno, clave pública sin sesión, lector que intenta escribir) y con ninguna escritura
+  directa en las tablas: solo funciones.
+- **Lógica de servidor en PL/pgSQL**, más incómoda de probar que Java. Se prueba con `node --test` y supabase-js contra
+  el Supabase local, también en CI.
+- **Latencia de Realtime:** Postgres Changes revisa los cambios a intervalos, y más de la mitad de la latencia medida
+  (p95 de 538–579 ms) es ese intervalo, no la red.
+- **Sin reconexión automática ni instantáneas:** si se corta el canal, la app pasa a solo lectura y pide recargar; al
+  abrir se carga el registro entero, por eso cada diagrama tiene un tope de 5 000 operaciones.
+- **Si dos personas editan la misma etiqueta a la vez**, una de las dos ediciones se pierde.
+- **Dependencia de un proveedor** (Supabase, plan gratuito) para la autenticación, la base de datos y el tiempo real.
 
 ### **2.2. Descripción de componentes principales:**
 
@@ -276,126 +280,120 @@ app, la API y el WebSocket.
 
 | Componente | Tecnología | Responsabilidad |
 |---|---|---|
-| Entrada | Pointer Events | Distingue lápiz, dedo y ratón. El lápiz dibuja, el dedo mueve y un toque edita |
-| Reconocedor | JavaScript, geometría | Clasifica un trazo cerrado entre las formas del tipo activo (área relativa a su caja y distancia media a las esquinas) y detecta conectores entre formas |
-| Modelo de operaciones | JavaScript | Único punto de cambio del grafo (`apply(op)`); identificadores UUID; deshacer por usuario con operaciones inversas |
-| Generador Mermaid | JavaScript | Recorre el grafo y emite el código según el tipo (`flowchart`, `stateDiagram-v2`) |
-| Render y vista previa | Canvas 2D, mermaid.js 10.9.8 | Dibuja el grafo limpio y renderiza el código con `securityLevel: 'strict'` |
-| Cliente colaborativo | WebSocket del navegador | Envía operaciones, aplica las remotas, reconcilia las propias pendientes y avisa si se corta la conexión |
-| Autenticación en el cliente | supabase-js | Registro, inicio de sesión y renovación del token |
-| Servidor de colaboración | Spring WebSocket | Salas por diagrama, cola de operaciones por sala, validación, persistencia y reenvío |
-| API REST | Spring Web, Bean Validation, springdoc-openapi | Diagramas, miembros e invitaciones; documentación OpenAPI |
-| Seguridad | Spring Security (resource server OAuth2) | Valida el JWT de Supabase en la API y en el WebSocket |
-| Persistencia | Spring Data JPA, Flyway, PostgreSQL | Tablas, migraciones, registro de operaciones e instantáneas |
+| Entrada | Pointer Events (`input.js`) | Distingue lápiz, dedo y ratón: el lápiz dibuja, el dedo mueve y un toque edita la etiqueta |
+| Reconocedor | JavaScript, geometría (`recognizer.js`, `geometry.js`) | Clasifica un trazo cerrado entre las formas del tipo activo (área relativa a su caja y distancia media a las esquinas); un trazo abierto entre dos nodos es un conector |
+| Tipos de diagrama y generador Mermaid | JavaScript (`kinds/`) | Formas permitidas y sintaxis de cada tipo (`flowchart`, `stateDiagram-v2`); `mermaidCode()` recorre el grafo y nombra los nodos `n1`, `n2`… por posición |
+| Operaciones | JavaScript (`ops.js`) | Único sitio que interpreta el grafo: `apply(state, op)` aplica o rechaza con un motivo, `inverse()` calcula cómo deshacer, `newId()` da UUID v4 |
+| Modelo | JavaScript (`model.js`) | Estado del diagrama y gestos del usuario; deshacer por usuario con una pila de inversas; ganchos para la colaboración (solo lectura, cambios remotos) |
+| Render y vista previa | Canvas 2D, mermaid.js 10.9.8 (`render.js`) | Dibuja el grafo limpio y renderiza el código con `securityLevel: 'strict'` |
+| Cola colaborativa | JavaScript (`collab.js`) | Diagrama confirmado más grupos pendientes; envía cada gesto en orden y de uno en uno; trata rechazos, reintentos con el mismo `op_id`, huecos en la secuencia y el modo solo lectura |
+| Transporte | supabase-js 2.119.0 (`transporte-supabase.js`) | Suscribe al canal del diagrama, carga el registro de 1 000 en 1 000 y llama a `apply_ops` |
+| App compartida y gestión | JavaScript con DOM (`colaboracion.js`, `lista.js`, `gestion-supabase.js`, `ruta.js`, `avisos.js`) | Rutas `#/d/<id>`, `#/lista` e `#/i/<token>`; inicio de sesión; lista de diagramas, crear, compartir, renombrar, borrar y aceptar invitaciones; textos de los avisos |
+| Autenticación | Supabase Auth | Registro con confirmación por correo, inicio de sesión con contraseña y renovación del token |
+| Base de datos | PostgreSQL 17 con RLS | Cuatro tablas (sección 3); lectura solo para los miembros de cada diagrama |
+| Funciones de servidor | PL/pgSQL, `security definer` | `create_diagram`, `delete_diagram`, `restore_diagram`, `create_invite`, `accept_invite`, `apply_op` y `apply_ops`: las únicas vías de escritura |
+| API | PostgREST (Supabase) | Expone las funciones como RPC y las lecturas de tablas, con el token de la sesión |
+| Tiempo real | Supabase Realtime (Postgres Changes) | Reparte cada `INSERT` de `diagram_ops`, filtrado por diagrama y sometido a RLS |
 
-> **Actualizar mermaid.js.** El `<script>` de `frontend/index.html` fija la versión exacta y lleva el hash
-> `integrity` (SRI) con `crossorigin="anonymous"`, así que el navegador no ejecuta un archivo alterado.
-> Al cambiar de versión hay que cambiar también el hash: se obtiene de
-> `https://api.cdnjs.com/libraries/mermaid/<versión>?fields=sri` (campo `mermaid.min.js`) y se contrasta con
-> `openssl dgst -sha512 -binary mermaid.min.js | openssl base64 -A`. Si el hash no coincide, la vista previa
-> muestra "No se pudo cargar mermaid.js" y el lienzo y el código siguen funcionando.
+> **Dependencias por CDN con integridad.** Los dos `<script>` de `frontend/index.html` (supabase-js 2.119.0 en su versión
+> UMD y mermaid.js 10.9.8) fijan la versión exacta y llevan el hash `integrity` (SRI) con `crossorigin="anonymous"`, así
+> que el navegador no ejecuta un archivo alterado. Al cambiar de versión hay que cambiar también el hash; el comentario
+> junto a cada `<script>` explica cómo obtenerlo.
 
 ### **2.3. Descripción de alto nivel del proyecto y estructura de ficheros**
 
 > Representa la estructura del proyecto y explica brevemente el propósito de las carpetas principales, así como si obedece a algún patrón o arquitectura específica.
 
-**Estructura actual (prototipo):**
-
-```
-trazo-mermaid/
-├── frontend/                 Módulos ES nativos, sin build; mermaid.js por CDN
-│   ├── index.html            Página única
-│   ├── styles.css            Estilos con tema claro y oscuro
-│   ├── package.json          Solo declara "type": "module" para poder importar desde Node
-│   ├── geometry.js           Utilidades geométricas (puro)
-│   ├── recognizer.js         Reconocimiento de trazos (puro)
-│   ├── grabacion.js          Modo de grabación ?grabar: muestras de trazos por forma (puro)
-│   ├── kinds/                Un módulo por tipo de diagrama (formas y sintaxis) y mermaidCode (puro)
-│   ├── ops.js                Operaciones sobre el grafo: apply, inverse y UUID (puro)
-│   ├── model.js              Estado del diagrama, gestos y deshacer por operaciones inversas (sin DOM)
-│   ├── render.js             Canvas, vista previa y leyenda
-│   ├── input.js              Pointer Events, toque y editor de etiqueta
-│   ├── main.js               Arranque, barra de herramientas y avisos
-│   └── test/                 Tests con node --test, trazos grabados y fixtures de operaciones
-├── supabase/                 Backend local: config.toml, migrations/ (esquema, RLS y funciones) y
-│                             tests/ (node --test contra el Supabase local)
-├── package.json              Dependencias solo de los tests del backend (supabase-js, postgres, CLI)
-├── openspec/                 Specs principales y cambios (propuesta, diseño y tareas)
-├── CLAUDE.md                 Contexto del proyecto para Claude Code
-├── prompts.md                Prompts principales (entrega del curso)
-├── readme.md                 Este documento
-└── docs/                     PRD, bitácora y conversación de origen
-```
-
-Los módulos marcados como puros no tocan el DOM, por lo que los tests los importan directamente desde
-Node. Las dependencias van en un solo sentido: `geometry` → `recognizer`/`kinds` → `ops` → `model` →
-`render` → `input` → `main`.
-
-**Estructura prevista para el MVP** (el repositorio se publicará en GitHub como `AI4Devs-finalproject-abs`):
-
 ```
 AI4Devs-finalproject-abs/
-├── frontend/                 HTML y JS en módulos ES, sin build
-│   ├── index.html
-│   ├── styles.css
-│   ├── package.json
-│   ├── geometry.js           Utilidades geométricas
-│   ├── recognizer.js         Reconocimiento de trazos
-│   ├── ops.js                Tipos de operación, apply e inversas
-│   ├── model.js              Estado, gestos y deshacer por usuario
-│   ├── kinds/                Un módulo por tipo de diagrama (formas y generación)
-│   ├── render.js             Canvas y vista previa
-│   ├── input.js              Pointer Events
-│   ├── collab.js             Cliente WebSocket (aún no existe)
-│   ├── api.js                Cliente REST y supabase-js (aún no existe)
-│   ├── main.js               Arranque
-│   └── test/                 Tests del frontend (node --test) y trazos grabados
-├── backend/                  Proyecto Maven, Spring Boot
-│   └── src/main/java/…
-│       ├── collab/           Salas, protocolo y aplicación de operaciones
-│       ├── diagrams/         API REST, entidades y repositorios
-│       ├── invites/          Invitaciones y miembros
-│       └── security/         Configuración de Spring Security y JWT
-├── shared/fixtures/          Casos de prueba de operaciones que ejecutan los tests de JS y de Java
-├── docs/                     PRD, bitácora y conversación de origen
-├── Dockerfile
-└── docker-compose.yml        PostgreSQL local
+├── frontend/                   App estática: módulos ES nativos, sin build; supabase-js y mermaid.js por CDN
+│   ├── index.html              Página única (lienzo, vista previa, login y lista)
+│   ├── styles.css              Estilos con tema claro y oscuro
+│   ├── package.json            Solo declara "type": "module" para importar los módulos desde Node
+│   ├── config.js               URL y clave pública del proyecto de Supabase
+│   ├── geometry.js             Utilidades geométricas                                  (puro)
+│   ├── recognizer.js           Clasificación de trazos                                 (puro)
+│   ├── kinds/                  Un módulo por tipo de diagrama y mermaidCode()          (puro)
+│   ├── ops.js                  Operaciones: apply, inverse, validación y UUID          (puro)
+│   ├── model.js                Estado, gestos, deshacer y ganchos de colaboración      (puro)
+│   ├── grabacion.js            Modo ?grabar: muestras de trazos por forma              (puro)
+│   ├── collab.js               Cola colaborativa: confirmado + pendientes              (puro)
+│   ├── transporte-supabase.js  Canal Realtime, carga del registro y apply_ops          (sin DOM)
+│   ├── gestion-supabase.js     Listar, crear, invitar y aceptar invitaciones           (sin DOM)
+│   ├── ruta.js                 Rutas del hash: #/d/<id>, #/lista, #/i/<token>          (puro)
+│   ├── avisos.js               Textos de rechazos, modos y errores                     (puro)
+│   ├── render.js               Canvas, vista previa Mermaid y leyenda
+│   ├── input.js                Pointer Events, toque y editor de etiqueta
+│   ├── lista.js                «Mis diagramas»: lista, Nuevo, Compartir, Renombrar y Borrar
+│   ├── colaboracion.js         Sesión, apertura de un diagrama compartido e indicador de modo
+│   ├── main.js                 Arranque y barra de herramientas
+│   └── test/                   Tests con node --test, helpers (red y transporte simulados, Supabase falso)
+│       └── fixtures/           Trazos grabados con el S Pen (trazos/) y secuencias de operaciones (ops/)
+├── supabase/                   Backend (Supabase)
+│   ├── config.toml             Configuración del entorno local
+│   ├── migrations/             Esquema, RLS y funciones de servidor (6 migraciones SQL)
+│   ├── tests/                  node --test y supabase-js contra el Supabase local; helpers/ con el entorno y Realtime
+│   ├── scripts/                Medida de latencia y preparación de un diagrama de prueba
+│   └── .env.ejemplo            Plantilla del entorno de los scripts (los .env reales están fuera de git)
+├── .github/workflows/          pages.yml (publicación) y ci.yml (tests en cada PR)
+├── .claude/                    Skills y comandos de Claude Code (OpenSpec, cerrar-sesion, run-trazo-mermaid)
+├── openspec/                   Specs vigentes (specs/) y cambios con propuesta, diseño y tareas (changes/)
+├── docs/                       PRD, bitácora de sesiones, conversaciones completas y capturas
+├── package.json                Dependencias solo de los tests y scripts del backend (supabase-js, postgres, CLI)
+├── CLAUDE.md                   Contexto del proyecto para Claude Code
+├── prompts.md                  Prompts principales (entrega del curso)
+└── readme.md                   Este documento
 ```
 
-El backend se organiza **por funcionalidad** (colaboración, diagramas, invitaciones, seguridad) en lugar
-de por capas técnicas, que es la forma habitual de un monolito modular. El frontend se mantiene sin
-build ni dependencias, uno de los principios del proyecto, para poder abrirlo y probarlo en cualquier
-navegador.
+**Patrón:** el frontend separa el **dominio puro** del **DOM**. Los módulos marcados como puros (y los «sin DOM», que
+reciben el cliente de Supabase inyectado) no tocan la página, así que los tests los importan directamente desde Node,
+sin navegador ni build. Las dependencias van en un solo sentido:
+
+```
+geometry --> recognizer, kinds --> ops --> model --> collab
+                                             |          |
+                                             v          v
+                                  render --> input    colaboracion (+ transporte-supabase, gestion-supabase, lista)
+                                             \          /
+                                              --> main <--
+```
+
+El backend no tiene código de aplicación: es **declarativo** (migraciones SQL con tablas, políticas y funciones) y se
+prueba desde fuera, igual que lo usa la app, con supabase-js. Cada cambio de comportamiento pasa antes por un change de
+OpenSpec (`openspec/changes/`), que al archivarse actualiza las specs vigentes (`openspec/specs/`).
 
 ### **2.4. Infraestructura y despliegue**
 
 > Detalla la infraestructura del proyecto, incluyendo un diagrama en el formato que creas conveniente, y explica el proceso de despliegue que se sigue
 
-Infraestructura prevista:
-
 ```mermaid
 flowchart LR
-  DEV["Desarrollo local<br/>Claude Code"] -- "git push" --> GH["GitHub"]
-  GH -- "build del Dockerfile" --> HOST["Servicio de contenedores<br/>(Render, Railway o Fly.io)"]
-  HOST --- APP["Contenedor Spring Boot<br/>API + WebSocket + frontend"]
-  APP -- "JDBC" --> PG[("PostgreSQL<br/>Supabase")]
-  APP -. "JWKS" .-> AUTH["Supabase Auth"]
-  USERS["Tablets y PC"] -- "HTTPS / WSS" --> APP
-  USERS -- "login" --> AUTH
+  DEV["Desarrollo local<br/>Claude Code + Supabase en Docker"] -- "git push / PR" --> GH["GitHub"]
+  GH -- "PR y push a develop" --> CI["ci.yml<br/>tests frontend + backend"]
+  GH -- "push a develop" --> PAGES["pages.yml<br/>tests frontend y publicación"]
+  PAGES --> GHP["GitHub Pages<br/>frontend estático (HTTPS)"]
+  DEV -- "supabase db push (manual)" --> SB["Supabase remoto<br/>Auth, PostgreSQL, PostgREST, Realtime"]
+  USERS["Tablets y PC"] -- "HTTPS" --> GHP
+  USERS -- "HTTPS / WSS (supabase-js)" --> SB
 ```
 
-**Proceso de despliegue previsto:**
-1. Cada bloque de trabajo se desarrolla en una rama y entra en `main` por pull request, con los tests en
-   verde.
-2. Un `Dockerfile` multi-etapa compila el backend con Maven, incluye el frontend como recursos estáticos
-   y genera una imagen con el JAR.
-3. El servicio de contenedores construye y despliega la imagen al actualizarse `main`.
-4. Las variables de entorno (conexión a la base de datos, URL del proyecto de Supabase) se configuran en
-   el servicio; nunca se guardan en el repositorio.
-5. Flyway aplica las migraciones pendientes al arrancar.
+- **Frontend:** GitHub Pages, sin dominio propio. `pages.yml` se ejecuta en cada push a `develop` (o a mano): primero
+  `node --test "frontend/**/*.test.js"` y, solo si pasa, publica `frontend/` sin `frontend/test/`. La app funciona bajo el
+  subdirectorio `/AI4Devs-finalproject-abs/` porque no usa rutas absolutas. Al entregar, el disparador pasa a `main`.
+- **Backend:** un proyecto de Supabase (región `eu-west-1`, plan gratuito). Las migraciones se aplican a mano con
+  `npx supabase db push` desde un equipo enlazado; no hay despliegue automático del backend ni claves de administración en
+  el repositorio.
+- **Integración continua:** `ci.yml` ejecuta en cada PR contra `develop` y en cada push a `develop` dos jobs: los tests
+  del frontend y los del backend, estos con un Supabase completo arrancado en el runner (`npx supabase start`, sin los
+  servicios que los tests no usan). Es informativo: no bloquea la publicación.
 
-*Pendiente:* elegir el servicio de contenedores en la sesión 8, según sus planes gratuitos y su soporte
-de WebSocket.
+**Proceso de despliegue:**
+1. Cada bloque del plan se desarrolla en una rama propia y entra en `develop` por pull request, con el CI en verde.
+2. Si el bloque trae migraciones, se suben al proyecto remoto con `npx supabase db push` antes de integrar el frontend que
+   las usa.
+3. Al integrarse en `develop`, `pages.yml` vuelve a pasar los tests del frontend y publica.
+4. Pasos manuales, una sola vez: en GitHub, Pages con origen «GitHub Actions» y el entorno `github-pages` abierto a la
+   rama que publica; en Supabase, la «Site URL» de Auth y las URL de redirección con la dirección de la app.
 
 ### **2.5. Seguridad**
 
