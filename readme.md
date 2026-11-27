@@ -792,69 +792,80 @@ cliente se suscribe a las inserciones del registro de su diagrama.
 
 > Documenta 3 de las historias de usuario principales utilizadas durante el desarrollo, teniendo en cuenta las buenas prácticas de producto al respecto.
 
+Son las tres historias del [PRD](docs/PRD-MVP.md) que guiaron el desarrollo. Los criterios describen lo que hace la app;
+lo que se recortó por presupuesto aparece marcado como **recortado**, con su motivo.
+
 **Historia de Usuario 1**
 
 **HU-01 · Dibujar juntos en tiempo real**
 
-**Como** miembro de un equipo que diseña un proceso en una reunión, **quiero** dibujar con mi lápiz en
-el mismo diagrama que mis compañeros, cada uno desde su tablet, **para** construirlo entre todos sin que
-una sola persona tenga que pasarlo a limpio.
+**Como** miembro de un equipo que diseña un proceso en una reunión, **quiero** dibujar con mi lápiz en el mismo diagrama
+que mis compañeros, cada uno desde su tablet, **para** construirlo entre todos sin que una sola persona tenga que pasarlo a
+limpio.
 
 *Criterios de aceptación:*
-- **Dado** que dos editores tienen abierto el mismo diagrama, **cuando** uno dibuja un rectángulo,
-  **entonces** el otro ve el nodo nuevo en menos de 1 s y el código Mermaid de ambos es idéntico.
-- **Dado** que dos editores cambian la etiqueta del mismo nodo a la vez, **cuando** el servidor recibe
-  los dos cambios, **entonces** los dos acaban viendo la misma etiqueta: la del último cambio recibido.
-- **Dado** que un editor borra un nodo mientras otro lo mueve, **cuando** se procesan ambos cambios,
-  **entonces** el nodo desaparece para los dos y no queda ningún conector suelto.
-- **Dado** que he dibujado un conector, **cuando** pulso Deshacer, **entonces** se deshace mi conector y
-  no los cambios de mis compañeros.
+- **Dado** que dos editores tienen abierto el mismo diagrama, **cuando** uno dibuja un rectángulo, **entonces** el otro ve el
+  nodo nuevo en menos de 1 s y el código Mermaid de ambos es idéntico.
+- **Dado** que dos editores cambian la etiqueta del mismo nodo a la vez, **cuando** el servidor ordena los dos cambios,
+  **entonces** los dos acaban viendo la misma etiqueta: la del último cambio en el orden del servidor.
+- **Dado** que un editor borra un nodo mientras otro lo mueve, **cuando** se procesan ambos cambios, **entonces** el nodo
+  desaparece para los dos y no queda ningún conector suelto.
+- **Dado** que he dibujado un conector, **cuando** pulso Deshacer, **entonces** se deshace mi conector y no los cambios de
+  mis compañeros.
+- **Dado** que se corta la conexión, **cuando** la app lo detecta, **entonces** el lienzo pasa a solo lectura con el aviso
+  «Sin conexión: recarga la página», y al recargar trae todo lo confirmado.
 
-*Prioridad:* alta (es la propuesta de valor del MVP). *Estimación:* 8 h (bloques F2, B4 y F4).
+*Prioridad:* alta (es la propuesta de valor del MVP). *Estimación:* 8,25 h (F2 modelo de operaciones, S2 funciones de
+servidor y F4 cliente colaborativo). *Cómo se comprobó:* `collab.test.js` (tres clientes, semillas 1 a 50),
+`driver-colaborativo.cjs` contra el remoto y la prueba a mano con un ordenador y una tablet con S Pen.
 
 **Historia de Usuario 2**
 
 **HU-02 · Invitar a un diagrama**
 
-**Como** dueño de un diagrama, **quiero** compartir un enlace que dé acceso como editor o como lector,
-**para** decidir quién puede modificarlo y quién solo verlo.
+**Como** dueño de un diagrama, **quiero** compartir un enlace que dé acceso a otras personas, **para** decidir quién puede
+modificarlo.
 
 *Criterios de aceptación:*
-- **Dado** que soy el dueño, **cuando** pulso "Invitar" y elijo un rol, **entonces** se crea un enlace
-  que caduca en 7 días y se copia al portapapeles.
-- **Dado** que abro un enlace de invitación válido sin haber iniciado sesión, **cuando** inicio sesión o
-  me registro, **entonces** quedo añadido como miembro con ese rol y se abre el diagrama.
-- **Dado** que soy lector, **cuando** intento dibujar, **entonces** el lienzo no acepta el trazo y, si
-  un cliente modificado envía una operación, el servidor la rechaza.
-- **Dado** un enlace caducado, **cuando** lo abro, **entonces** veo un mensaje que lo indica y cómo pedir
-  uno nuevo.
-- **Dado** que no soy miembro de un diagrama, **cuando** pido su contenido por la API o por el WebSocket,
-  **entonces** recibo un 404.
+- **Dado** que soy el dueño, **cuando** pulso «Compartir», **entonces** se crea un enlace de editor que caduca en 7 días y se
+  copia al portapapeles (si el navegador no deja copiar, se muestra para copiarlo a mano).
+- **Dado** que abro un enlace de invitación válido sin haber iniciado sesión, **cuando** entro o creo la cuenta,
+  **entonces** quedo añadido como editor y se abre el diagrama. Si ya era miembro, conservo mi rol. (Al crear la cuenta,
+  el enlace de confirmación del correo vuelve a la app, no a la invitación: tras confirmar hay que abrir el enlace otra vez.)
+- **Dado** que soy lector, **cuando** intento dibujar, **entonces** el lienzo no acepta el trazo y, si un cliente modificado
+  envía una operación, el servidor la rechaza con 403.
+- **Dado** un enlace caducado o desconocido, **cuando** lo abro, **entonces** veo «El enlace de invitación no es válido o
+  caducó» (los dos casos responden igual, para no revelar cuál es).
+- **Dado** que no soy miembro de un diagrama, **cuando** pido su contenido a la API o me suscribo a su canal, **entonces**
+  recibo cero filas, un 404 en las funciones y ninguna operación por Realtime.
+- **Recortado:** elegir el rol al invitar (la interfaz solo invita como editor; el servidor ya admite `viewer`) y cambiar el
+  rol de un miembro después (`set_member_role`). Se dejaron fuera por el tope de 2,5 h de F5; a un lector solo se llega
+  hoy con una invitación creada fuera de la interfaz (`npm run preparar:diagrama -- --rol viewer`).
 
-*Prioridad:* alta. *Estimación:* 3 h (partes de B3 y F5).
+*Prioridad:* alta. *Estimación:* 2 h (las invitaciones de S2 y «Compartir» y aceptar en F5).
 
 **Historia de Usuario 3**
 
 **HU-03 · Gestionar mis diagramas**
 
-**Como** usuario con varios diagramas, **quiero** crearlos, abrirlos, renombrarlos y borrarlos desde la
-app, y encontrarlos como los dejé, **para** organizar mi trabajo y retomarlo otro día.
+**Como** usuario con varios diagramas, **quiero** crearlos, abrirlos, renombrarlos y borrarlos desde la app, y encontrarlos
+como los dejé, **para** organizar mi trabajo y retomarlo otro día.
 
 *Criterios de aceptación:*
-- **Dado** que he iniciado sesión, **cuando** pulso "Nuevo", **entonces** se crea un diagrama vacío
-  titulado "Diagrama sin título", se abre y aparece en "Mis diagramas".
-- **Dado** que tengo un diagrama abierto, **cuando** recargo la página o lo abro otro día desde "Mis
-  diagramas", **entonces** está como lo dejamos.
-- **Dado** que cambio el título en la barra superior, **cuando** otro miembro mira su lista, **entonces**
-  ve el título nuevo.
-- **Dado** que soy el dueño, **cuando** borro un diagrama y lo confirmo, **entonces** desaparece de la
-  lista de todos los miembros, y quien lo tenía abierto ve "Este diagrama se ha borrado" y vuelve a la
-  lista.
-- **Dado** que el servidor se reinicia, **cuando** vuelvo a abrir el diagrama, **entonces** no se ha
-  perdido ninguna operación confirmada.
+- **Dado** que he iniciado sesión, **cuando** elijo el tipo y pulso «Nuevo» en «Mis diagramas», **entonces** se crea un
+  diagrama vacío titulado «Diagrama sin título» y se abre.
+- **Dado** que tengo un diagrama abierto, **cuando** recargo la página o lo abro otro día desde «Mis diagramas»,
+  **entonces** está como lo dejamos.
+- **Dado** que renombro un diagrama desde la lista, **cuando** otro miembro mira su lista, **entonces** ve el título nuevo
+  (el cambio es un `setMeta` del registro, que el servidor copia a la ficha del diagrama).
+- **Dado** que soy el dueño, **cuando** borro un diagrama y lo confirmo, **entonces** desaparece de la lista de todos los
+  miembros. Quien lo tenía abierto ve «Este diagrama se ha borrado» al enviar su siguiente cambio o al recargar.
+- **Dado** que el servidor se reinicia, **cuando** vuelvo a abrir el diagrama, **entonces** no se ha perdido ninguna
+  operación confirmada.
+- **Recortado:** restaurar un diagrama borrado desde la interfaz (el borrado es lógico y `restore_diagram` existe y está
+  probado) y mostrar el rol de cada diagrama en la lista.
 
-*Prioridad:* alta (sin ella la app no se puede usar). *Estimación:* 3,5 h (B5 y la gestión de
-diagramas de F5).
+*Prioridad:* alta (sin ella la app no se puede usar). *Estimación:* 3,5 h (F5, con un tope de 2,5 h para la interfaz).
 
 ---
 
@@ -862,102 +873,112 @@ diagramas de F5).
 
 > Documenta 3 de los tickets de trabajo principales del desarrollo, uno de backend, uno de frontend, y uno de bases de datos. Da todo el detalle requerido para desarrollar la tarea de inicio a fin teniendo en cuenta las buenas prácticas al respecto. 
 
+Cada ticket corresponde a un change de OpenSpec, con su propuesta, su diseño (decisiones y alternativas descartadas) y sus
+tareas en [openspec/changes/archive/](openspec/changes/archive/). Aquí se resumen en formato de ticket.
+
 **Ticket 1**
 
-**TM-B4 · Backend: servidor de colaboración por WebSocket**
+**TM-S1 · Base de datos: esquema, RLS y borrado lógico en Supabase**
 
-- **Historia:** HU-01. **Estimación:** 3 h. **Depende de:** autenticación (B2) y modelo de
-  operaciones (F2, para las fixtures compartidas).
-- **Descripción:** implementar en Spring Boot el servidor que recibe las operaciones de los clientes de
-  un diagrama, las valida, las ordena, las guarda y las reenvía, con el protocolo de la sección 4.
+- **Historia:** HU-01, HU-02 y HU-03. **Estimación:** 2,5 h. **Depende de:** nada; es el primer bloque del backend.
+- **Change:** [`esquema-y-rls`](openspec/changes/archive/2026-11-17-esquema-y-rls/). **PR:** #11.
+- **Descripción:** crear en Supabase las cuatro tablas del modelo (sección 3) con su seguridad desde el principio: solo
+  los miembros leen un diagrama, nadie escribe directamente en las tablas y borrar un diagrama solo lo marca.
 
 *Tareas:*
-1. Registrar un `WebSocketHandler` en `/ws/diagrams` y configurar el tamaño máximo de mensaje (64 KB).
-2. Implementar el mensaje `hello`: validar el JWT con el `JwtDecoder` de Spring Security, comprobar que
-   el usuario es miembro del diagrama y unir la sesión a la sala.
-3. Implementar `RoomRegistry`: una sala por diagrama abierto, creada al primer `hello` y cerrada al salir
-   el último cliente. Cargar el estado desde la instantánea y las operaciones posteriores.
-4. Procesar las operaciones de cada sala de una en una, con un ejecutor de un solo hilo por sala.
-5. Validar cada `op`: esquema, rol de editor, existencia de los elementos referenciados, etiquetas de
-   200 caracteres como máximo y 500 nodos por diagrama.
-6. Aplicar la operación al estado en memoria con `OpApplier`, que implementa *last-writer-wins* por campo
-   y descarta las actualizaciones de elementos borrados.
-7. Guardar la operación en `diagram_ops` con el siguiente número de secuencia **antes** de reenviarla a
-   todos los clientes de la sala, incluido el autor como confirmación.
-8. Copiar a `diagrams.title` el título de cada `setMeta`, y al borrar un diagrama enviar `error` a los
-   conectados y cerrar la sala.
-9. Aceptar `auth` con un JWT renovado y cerrar la conexión si el token caduca.
+1. Entorno local con la CLI de Supabase (`npx supabase init` y `start` sobre Docker) y `npm run test:backend`.
+2. Arnés de tests (`supabase/tests/helpers/entorno.js`): lee las claves de `supabase status` y da `admin()`, `anonimo()`,
+   `usuario()` y una conexión `sql`.
+3. Migración de tablas: `diagrams` (con `deleted_at`), `diagram_members`, `diagram_invites` y `diagram_ops`, con sus `CHECK`
+   (nunca más estrictos que `frontend/ops.js`), claves ajenas, índice único parcial de un solo dueño y `op_id` único por
+   diagrama.
+4. Migración de permisos: `revoke` de todo a `anon` y de todo salvo `SELECT` a `authenticated`, `alter default privileges`
+   para lo que se cree después, RLS activada, la función `member_role(diagram_id)` (`security definer`, `search_path`
+   vacío) y las políticas de lectura, con la papelera visible solo para el dueño.
+5. Publicar solo los `INSERT` de `diagram_ops` en Realtime.
+6. Tests de integridad (restricciones, cascadas), lectura (el ajeno recibe cero filas), escritura (todo intento directo
+   falla y nada cambia) y papelera.
 
 *Criterios de aceptación:*
-- Dos clientes de prueba conectados al mismo diagrama reciben las operaciones del otro en el mismo orden.
-- Un lector que envía una `op` recibe `error` y el estado no cambia.
-- Un token inválido o de un usuario que no es miembro cierra la conexión con el código 4401 o 4404.
-- `OpApplier` pasa todas las fixtures de `shared/fixtures/ops`.
+- Un usuario ajeno recibe cero filas de las cuatro tablas, y la clave pública sin sesión recibe un error de permisos.
+- Un editor que inserta en `diagram_ops` o un dueño que borra su diagrama directamente reciben error, y nada cambia.
+- Un diagrama borrado desaparece para los miembros, el dueño lo sigue viendo, y al restaurarlo vuelve intacto.
+- `anon` no tiene ningún privilegio en las tablas y `authenticated` solo `SELECT` (comprobado en el catálogo).
 
-*Definición de terminado:* tests en verde (`mvn verify`), protocolo documentado en el readme, bitácora
-actualizada y PR revisada y fusionada.
+*Definición de terminado:* `npx supabase db reset` y `npm run test:backend` en verde desde cero, ningún secreto en el diff,
+PRD actualizado (v0.7.2), spec `diagram-storage` creada, bitácora y PR fusionada.
 
 **Ticket 2**
 
-**TM-F4 · Frontend: cliente colaborativo**
+**TM-S2 · Backend: funciones de servidor (`apply_op`, `apply_ops`, ciclo de vida e invitaciones)**
 
-- **Historia:** HU-01. **Estimación:** 2 h. **Depende de:** modelo de operaciones (F2) y
-  servidor de colaboración (B4).
-- **Descripción:** conectar el lienzo al servidor de colaboración para que los cambios propios se
-  envíen y los remotos se apliquen sin bloquear el dibujo.
+- **Historia:** HU-01, HU-02 y HU-03. **Estimación:** 3,25 h y 1,25 h para `apply_ops`. **Depende de:** TM-S1 y del
+  modelo de operaciones del cliente (F2).
+- **Changes:** [`funciones-servidor`](openspec/changes/archive/2026-11-18-funciones-servidor/) y
+  [`apply-ops`](openspec/changes/archive/2026-11-24-apply-ops/). **PR:** #12 y #13.
+- **Descripción:** como nadie puede escribir en las tablas, toda escritura pasa por funciones de PostgreSQL. El servidor es
+  la única barrera (el cliente se puede modificar): autoriza, valida la forma y ordena, pero no interpreta el grafo.
 
 *Tareas:*
-1. Crear `collab.js` con la conexión WebSocket y el envío de `hello` con el token de supabase-js y el id
-   del diagrama.
-2. Aplicar las operaciones propias al momento y guardarlas en una cola de pendientes hasta recibir su
-   confirmación.
-3. Al recibir operaciones remotas, aplicarlas salvo en los campos con una operación propia pendiente; al
-   confirmarse la propia, el estado converge con el del servidor.
-4. Aplicar el `snapshot` que el servidor envía al entrar.
-5. Renovar el token con supabase-js y enviar `auth` antes de que caduque.
-6. Modo solo lectura para lectores: desactivar el dibujo y mostrar un aviso.
-7. Si se cierra la conexión, pasar el lienzo a solo lectura con el aviso "Sin conexión: recarga la
-   página". La reconexión automática queda para la segunda versión.
+1. `raise_api_error(estado, clave)`: SQLSTATE `PT<estado>`, que PostgREST devuelve como ese estado HTTP con una clave
+   estable (404 `not_found`, 403 `forbidden`, 410 `diagram_deleted`, 422 `invalid_op`, 409 `op_limit`).
+2. `create_diagram(kind)`, `delete_diagram` y `restore_diagram` (solo el dueño, idempotentes).
+3. `validate_op(op)` con las reglas de `ops.js`: tipo conocido, 2 KB, objeto e identificadores de cada tipo, etiquetas y
+   títulos de 200 unidades UTF-16, `setMeta` sin `kind`.
+4. `apply_op(diagram_id, op_id, op)` en este orden: rol, validación, `FOR UPDATE` del diagrama, borrado, reintento por
+   `op_id`, tope de 5 000, `last_seq + 1`, inserción y copia del título y la dirección de `setMeta`.
+5. `create_invite` (token de 32 bytes en hexadecimal, 7 días) y `accept_invite` (reutilizable, no cambia el rol de un
+   miembro, el mismo 404 para desconocida y caducada).
+6. `apply_ops(diagram_id, ops)` tras medir que 30 operaciones en serie tardaban 2,5 s: un gesto de 1 a 500 operaciones
+   en una transacción y un bloqueo, con secuencias contiguas y rechazo entero; `apply_op` pasa a ser un grupo de uno sobre
+   la función interna `write_ops`.
+7. `fixtures-ops.test.js`: el servidor acepta lo que el cliente acepta o descarta por el grafo, y rechaza lo que el cliente
+   rechaza por su forma.
 
 *Criterios de aceptación:*
-- Dos navegadores en el mismo diagrama ven los cambios del otro en menos de 1 s.
-- Tras una ráfaga de cambios concurrentes, los dos navegadores muestran el mismo código Mermaid.
-- Al cortar la red, el lienzo deja de aceptar trazos y muestra el aviso; al recargar, trae el estado
-  del servidor.
-- Dibujar sigue siendo inmediato: ningún trazo espera a la red.
+- Dos sesiones que envían 20 operaciones a la vez obtienen exactamente las secuencias 1 a 20, sin huecos.
+- El mismo `op_id` enviado dos veces, también a la vez, devuelve la misma secuencia y deja una sola fila.
+- Un lector recibe 403; un ajeno y un diagrama inexistente, el mismo 404; un diagrama borrado, 410.
+- Un grupo con una operación no válida no guarda ninguna; 30 operaciones van en una llamada con 30 secuencias consecutivas.
+- Las funciones solo las ejecuta `authenticated` y las auxiliares no las ejecuta nadie.
 
-*Definición de terminado:* `node --test` en verde, prueba con dos navegadores mediante la skill
-`run-trazo-mermaid`, bitácora actualizada y PR fusionada.
+*Definición de terminado:* tests del backend y del frontend en verde, `openspec validate --strict`, PRD v0.7.4, specs
+`operation-log`, `diagram-lifecycle` y `diagram-sharing`, migración aplicada en el remoto, bitácora y PR fusionada.
 
 **Ticket 3**
 
-**TM-B1 · Base de datos: esquema, migraciones y seguridad de fila**
+**TM-F4 · Frontend: cola colaborativa del cliente**
 
-- **Historia:** HU-01, HU-02 y HU-03. **Estimación:** 3 h (incluye la configuración del proyecto
-  Spring Boot). **Depende de:** nada; es el primer bloque del backend.
-- **Descripción:** crear el esquema de la sección 3 con migraciones Flyway, preparado para desarrollarse
-  contra un PostgreSQL local y desplegarse sobre el de Supabase.
+- **Historia:** HU-01. **Estimación:** 2 h. **Depende de:** modelo de operaciones (F2) y `apply_ops` (TM-S2).
+- **Change:** [`cola-colaborativa`](openspec/changes/archive/2026-11-24-cola-colaborativa/). **PR:** #13.
+- **Descripción:** que todos los clientes lleguen al mismo diagrama aunque dos personas editen lo mismo a la vez, sin que
+  dibujar espere a la red. El cliente distingue lo **confirmado** (el registro del servidor en orden) de lo **pendiente**
+  (lo propio sin confirmar), y lo que se ve es siempre confirmado más pendiente. Se separa de supabase-js y del DOM para
+  probarlo en Node, sin red.
 
 *Tareas:*
-1. `docker-compose.yml` con PostgreSQL 16 para desarrollo.
-2. Migración `V1__diagrams.sql`: tablas `diagrams`, `diagram_members`, `diagram_invites` y
-   `diagram_ops`, con claves primarias, claves foráneas a `auth.users` con `ON DELETE CASCADE`,
-   restricciones `CHECK` e índices (`diagrams(owner_id, updated_at DESC)`, `diagram_members(user_id)`).
-3. Migración `V2__rls.sql`: `ALTER TABLE … ENABLE ROW LEVEL SECURITY` en las cuatro tablas, sin
-   políticas.
-4. Migración solo para desarrollo y tests (`db/testdata`) que crea un esquema `auth` con una tabla
-   `users` mínima, porque en local no existe la de Supabase.
-5. Entidades JPA y repositorios, incluida la consulta de diagramas propios y compartidos de un usuario.
-6. Configurar la conexión por variables de entorno (`DATABASE_URL`, usuario y contraseña).
+1. Ganchos del modelo (`model.js`): `onChange` recibe lo aplicado en cada gesto, `undo()` devuelve y envía sus inversas,
+   `setDir` se envía sin entrar en la pila, `setReadOnly` rechaza los gestos y `replaceState` pinta el diagrama sin tocar
+   el deshacer. Sin colaboración, nada cambia.
+2. Transporte simulado (`test/helpers/transporte-simulado.js`) con la semántica de `apply_ops` y las entregas y respuestas
+   bajo control del test.
+3. `collab.js`: apertura sin perder operaciones (suscribir, guardar lo que llegue, cargar y aplicar lo posterior),
+   aplicación del registro por secuencia, conciliación por `op_id` y modos (cargando, edición, solo lectura, sin conexión).
+4. Cola: cada gesto es un grupo, se envían en orden y de uno en uno, con un `op_id` por operación y en tramos de 500.
+5. Rechazos: 422 y 409 descartan el grupo con aviso; 403, 404 y 410 descartan todo y dejan solo lectura; sin respuesta,
+   tres reintentos con los mismos `op_id` y después sin conexión. Un hueco en la secuencia deja sin conexión.
+6. Convergencia: tres clientes con gestos aleatorios, ráfagas, deshacer y entregas barajadas (semillas 1 a 50).
 
 *Criterios de aceptación:*
-- `mvn spring-boot:run` aplica las migraciones sobre una base de datos vacía.
-- Borrar un diagrama borra en cascada sus miembros, invitaciones y operaciones.
-- Una consulta a `/rest/v1/diagrams` del proyecto de Supabase con su clave pública no devuelve filas.
-- Test con Testcontainers que aplica las migraciones y comprueba las restricciones.
+- Una operación que llega durante la carga, o a la vez en la carga y en el canal, se aplica una sola vez.
+- Si el servidor ordena antes la etiqueta de otro, mi pendiente queda encima y, al confirmarse, todos ven la última del
+  orden del servidor.
+- Un fallo de red seguido de un acierto guarda el grupo una vez; cuatro fallos dejan sin conexión.
+- Con las 50 semillas, los tres clientes acaban con el mismo confirmado, igual al registro reproducido, y el mismo Mermaid.
 
-*Definición de terminado:* migraciones aplicadas en Supabase, tests en verde, diagrama ER de la
-sección 3 actualizado si hay cambios, bitácora actualizada y PR fusionada.
+*Definición de terminado:* `node --test "frontend/**/*.test.js"` en verde sin editar tests anteriores (TDD: cada grupo con
+sus tests en rojo antes del código), `CLAUDE.md` y PRD actualizados, spec `collaborative-editing`, bitácora y PR fusionada.
+La conexión con supabase-js y la interfaz fueron el change siguiente, `colaboracion-en-la-app`.
 
 ---
 
@@ -965,11 +986,48 @@ sección 3 actualizado si hay cambios, bitácora actualizada y PR fusionada.
 
 > Documenta 3 de las Pull Requests realizadas durante la ejecución del proyecto
 
-*Pendiente:* se documentarán las 3 pull requests más representativas al cerrar el proyecto. Cada bloque
-de trabajo entra en `main` por su propia PR.
+Cada bloque del plan entra en `develop` por su propia PR (18 hasta ahora); `main` recibe la entrega. Estas son las tres más
+representativas: base de datos, cliente colaborativo y despliegue.
 
 **Pull Request 1**
 
+**[#11 · feat: esquema, RLS y borrado lógico en Supabase local (S1)](https://github.com/sanchico/AI4Devs-finalproject-abs/pull/11)**
+(`feat/s1-proyecto-supabase-y-rls` → `develop`, 6 commits, fusionada el 17 nov 2026)
+
+- **Qué hace:** crea `supabase/` con dos migraciones (las cuatro tablas, con `deleted_at`, y los permisos con
+  `member_role`, las políticas de lectura y la publicación de Realtime) y el arnés de tests del backend.
+- **Decisiones:** ninguna escritura directa en ninguna tabla (`anon` sin permisos, `authenticated` solo `SELECT`), también
+  para el dueño, para que toda escritura pase por funciones; y borrado lógico, decidido aquí porque pasar después de un
+  borrado definitivo a uno lógico obligaría a migrar datos.
+- **Cómo se probó:** 32 tests del backend con `node --test` contra el Supabase local y los 118 del frontend sin cambios.
+- **Qué deja fuera:** las funciones de servidor (S2), comprobar que Realtime respeta la RLS (S3) y el proyecto remoto (D1).
+
 **Pull Request 2**
 
+**[#13 · feat: cliente colaborativo (F4): apply_ops, cola del cliente y app compartida](https://github.com/sanchico/AI4Devs-finalproject-abs/pull/13)**
+(`feat/f4-cliente-colaborativo` → `develop`, 39 commits, fusionada el 24 nov 2026)
+
+- **Qué hace:** cierra F4 con cuatro changes de OpenSpec: la medida de latencia, `apply_ops`, la cola colaborativa y la
+  app compartida (adaptador de supabase-js, sesión, `#/d/<id>`, indicador de modo y bloqueo de la interfaz). Con ella, dos
+  personas dibujan a la vez en el mismo diagrama.
+- **Decisiones:** confirmado más pendiente en lugar de aplicar lo ajeno sobre lo que se ve (si no, un cliente diverge del
+  registro reproducido); supabase-js por `<script>` con integridad porque un `import` no la admite; el registro se lee de
+  1 000 en 1 000 porque la API limita cada respuesta; sin ruta, la app sigue sin sesión ni red.
+- **Cómo se probó:** 146 tests del backend (los 100 anteriores sin editar tras reescribir `apply_op`) y 286 del frontend;
+  mutaciones a propósito que los tests detectaron; `driver-colaborativo.cjs` con dos usuarios contra el remoto (de A a B en
+  311, 709 y 244 ms); y en el remoto, 30 operaciones en 188 ms con `apply_ops` frente a 1 981 ms en serie.
+
 **Pull Request 3**
+
+**[#15 · feat: despliegue en GitHub Pages y CI con tests del frontend y del backend (D1)](https://github.com/sanchico/AI4Devs-finalproject-abs/pull/15)**
+(`feat/d1-despliegue` → `develop`, 8 commits, fusionada el 26 nov 2026)
+
+- **Qué hace:** `pages.yml` publica `frontend/` (sin sus tests) en GitHub Pages solo si pasan los tests del frontend, y
+  `ci.yml` ejecuta en cada PR los tests del frontend y los del backend con un Supabase completo en el runner.
+- **Decisiones:** GitHub Pages porque el frontend es estático y la app ya funcionaba bajo un subdirectorio (sin rutas
+  absolutas); permisos de Pages solo en el job que despliega; CI sin secretos (por eso puede usar `pull_request`) e
+  informativo, sin bloquear la publicación.
+- **Cómo se probó:** 319 tests del frontend, comprobación de que `_site` no lleva `test/` ni hay rutas absolutas, la
+  configuración de Pages con `gh api` y, tras fusionar, la aceptación con dos dispositivos (un ordenador y una tablet con
+  S Pen) a través de la URL pública. Un arreglo posterior (#16) hizo que el enlace de confirmación del correo volviera a la
+  app publicada.

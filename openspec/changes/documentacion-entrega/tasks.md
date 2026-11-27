@@ -33,9 +33,9 @@ y la 2 cubre los grupos 5 a 8 (unas 2 h).
 
 ## 6. Historias, tickets y PR: secciones 5 a 7 (0,75 h)
 
-- [ ] 6.1 Sección 5: ajustar los criterios de HU-01, HU-02 y HU-03 al comportamiento real o marcarlos *recortado* con su motivo, y poner las estimaciones con bloques v0.7. Verificar que ningún criterio menciona WebSocket, API REST ni barra de título.
-- [ ] 6.2 Sección 6: tres tickets (base de datos `esquema-y-rls`, backend `funciones-servidor` y `apply-ops`, frontend `cola-colaborativa`) con historia, estimación, dependencias, tareas, criterios y definición de terminado, sacados de sus archivos en `openspec/changes/archive/`. Verificar que cada tarea citada aparece en el `tasks.md` del change.
-- [ ] 6.3 Sección 7: PR #11, #13 y #15 con enlace, qué resuelve, decisiones y cómo se probó; corregir «entra en `main`» a `develop`. Verificar los datos con `gh pr view <n>`.
+- [x] 6.1 Sección 5: ajustar los criterios de HU-01, HU-02 y HU-03 al comportamiento real o marcarlos *recortado* con su motivo, y poner las estimaciones con bloques v0.7. Verificar que ningún criterio menciona WebSocket, API REST ni barra de título.
+- [x] 6.2 Sección 6: tres tickets (base de datos `esquema-y-rls`, backend `funciones-servidor` y `apply-ops`, frontend `cola-colaborativa`) con historia, estimación, dependencias, tareas, criterios y definición de terminado, sacados de sus archivos en `openspec/changes/archive/`. Verificar que cada tarea citada aparece en el `tasks.md` del change.
+- [x] 6.3 Sección 7: PR #11, #13 y #15 con enlace, qué resuelve, decisiones y cómo se probó; corregir «entra en `main`» a `develop`. Verificar los datos con `gh pr view <n>`.
 
 ## 7. Capturas: sección 1.3 (0,5 h)
 
