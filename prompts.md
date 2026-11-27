@@ -5,6 +5,13 @@ Puedes añadir adicionalmente la conversación completa como link o archivo adju
 - Idea y prototipo, en Claude Desktop: [docs/conversacion-previa.md](docs/conversacion-previa.md).
 - Definición de producto y PRD, en Claude Code: resumen con prompts literales en
   [docs/bitacora.md](docs/bitacora.md) (sesión 0).
+- Desarrollo, sesión a sesión: [docs/bitacora.md](docs/bitacora.md) recoge cada prompt literal con lo que hizo el agente
+  y su impacto, y [docs/sesiones/](docs/sesiones/) guarda la conversación completa de cada sesión.
+
+Los prompts de la definición del producto citan la respuesta de Claude literalmente. Los del desarrollo resumen lo que hizo
+Claude Code a partir de la bitácora, porque en una sesión de agente la respuesta es trabajo (archivos, tests, commits) y no
+un texto. Muchos prompts del desarrollo son cortos (`/opsx:propose …`, `/opsx:apply`) porque el contexto lo dan el PRD,
+`CLAUDE.md` y los artefactos de OpenSpec que el agente lee antes de actuar.
 
 ## Índice
 
@@ -111,27 +118,10 @@ en lugar de dibujo y generación de Mermaid sin IA, recorriendo el grafo.
 Es la decisión de arquitectura central. Pasó tal cual a los principios de diseño de `CLAUDE.md`, y la IA
 quedó como función opcional.
 
-**Prompt 2: De app en el navegador a app con backend**
-*Contexto: el PRD del MVP guardaba los diagramas en el navegador.*
-```
-Creo que este proyecto encajaría mejor si fuera una app completa con backend y base de datos en vez de
-almacenarlos en el navegador
-```
-
-**Respuesta clave de Claude Code:**
-> "Tiene sentido, sobre todo para la entrega. La plantilla del curso da por hecho que hay backend y base
-> de datos."
-
-Mantuvo el reconocimiento en el navegador, estimó el coste y comprobó qué había instalado (JDK 21, Maven,
-Docker). Tras avisar de que Java con login propio llevaba el MVP a unas 42,5 h, se decidió usar Supabase
-Auth con una API en Spring Boot que valida el JWT y guarda los datos con JPA.
-
-**Impacto en el proyecto:**
-Definió el stack del backend (Java 21, Spring Boot, Supabase Auth y PostgreSQL) y el despliegue en un
-único contenedor.
-
-**Prompt 3: Colaboración en tiempo real**
-*Contexto: con el backend decidido, solo servía para guardar una tabla.*
+**Prompt 2: Colaboración en tiempo real**
+*Contexto: en la definición del producto ya se había pasado de guardar los diagramas en el navegador a una app con
+backend y base de datos («Creo que este proyecto encajaría mejor si fuera una app completa con backend y base de datos
+en vez de almacenarlos en el navegador»), pero ese backend solo servía para guardar una tabla.*
 ```
 La verdad es que crear un backend sólo para guardar una tabla me parece desaprovecharlo, ¿Cambiaría
 mucho la arquitectura para hacer la app colaborativa de manera que varios usuarios pudieran estar
@@ -142,13 +132,31 @@ trabajando en el mismo diagrama?
 > "No cambia tanto como parece. La razón es que el prototipo ya trabaja con un modelo de grafo y no con
 > un dibujo."
 
-Propuso compartir operaciones sobre el grafo en lugar de trazos, con un servidor WebSocket en Spring
-Boot que actúa como autoridad y resuelve conflictos con *last-writer-wins* por campo. Descartó Supabase
-Realtime y Yjs, y detectó el riesgo de que las implementaciones de JavaScript y de Java diverjan.
+Propuso compartir operaciones sobre el grafo en lugar de trazos, con un servidor como autoridad que ordena las
+operaciones y resuelve los conflictos con *last-writer-wins* por campo. En ese momento lo planteó en Spring Boot con
+WebSocket y detectó el riesgo de que las implementaciones de JavaScript y de Java diverjan.
 
 **Impacto en el proyecto:**
-Redefinió el producto como pizarra colaborativa y dio al backend un papel real: autenticación, permisos,
-orden y persistencia de operaciones.
+Redefinió el producto como pizarra colaborativa y fijó el modelo que sigue vigente: operaciones pequeñas, un orden
+único decidido por el servidor y *last-writer-wins* por campo.
+
+**Prompt 3: Todo el backend en Supabase**
+*Contexto: sesión 5. El primer bloque (F1) había costado 5,25 h frente a 3 h previstas y el plan con Spring Boot (32 h)
+ya no cabía en el presupuesto del curso.*
+```
+Viendo que hay un desvío de horas, ¿se ahorraría mucho haciendo todo el backend en supabase? haz un PRD alternativo
+```
+
+**Qué hizo Claude Code** (resumen de la [bitácora](docs/bitacora.md), sesión 5):
+Escribió un PRD alternativo con PostgreSQL y RLS, la lógica de servidor en una función PL/pgSQL (`apply_op`) y Realtime
+para repartir las operaciones, y comparó horas: 25,25 h frente a 35,25 h, con el aviso de que se pierde un backend en
+Java que enseñar. Mantuvo el modelo de operaciones y el orden del servidor, pero quitó el servidor propio: PostgreSQL ordena y autoriza,
+y Realtime reparte. Recomendó confirmar con el tutor que el cambio era aceptable.
+
+**Impacto en el proyecto:**
+Es la arquitectura que se construyó (PRD v0.7, adoptado en la sesión 6). Tuvo una consecuencia de diseño importante:
+`apply(op)` solo existe en JavaScript y el servidor no interpreta el grafo, con lo que desaparece el riesgo de dos
+implementaciones que diverjan. El diseño con Spring Boot quedó como mejora futura en `docs/PRD-backend-java.md`.
 
 ### **2.2. Descripción de componentes principales:**
 
@@ -170,8 +178,38 @@ con Pointer Events.
 Validó la idea en la tablet antes de invertir en estructura. Sus componentes son los que se separan en
 módulos en el primer bloque del MVP.
 
-<!-- Pendiente: prompts de la sesión 1 del plan (F1, separar app.js en módulos) y de la sesión 6
-(B4, servidor de colaboración). -->
+**Prompt 2: La cola colaborativa del cliente**
+*Contexto: sesión 10, F4. El servidor ya ordenaba las operaciones (`apply_ops`); faltaba la pieza del cliente que envía
+lo propio y aplica lo ajeno.*
+```
+/opsx:propose cola-colaborativa
+```
+
+**Qué hizo Claude Code** (resumen de la [bitácora](docs/bitacora.md), sesión 10):
+Diseñó `collab.js` como módulo puro con el transporte inyectado (`subscribe`, `load`, `send`). La decisión clave fue
+guardar el diagrama **confirmado** y los grupos **pendientes**, y mostrar siempre confirmado más pendiente: aplicar lo
+ajeno sobre lo que se ve rompe la convergencia. Lo implementó en TDD en cuatro grupos y comprobó con mutaciones que el
+test de convergencia (tres clientes, 50 semillas) detecta los fallos.
+
+**Impacto en el proyecto:**
+La colaboración quedó probada en Node, sin red ni Docker, antes de conectarla a Supabase. Es el componente que hace que
+todos los clientes lleguen al mismo diagrama.
+
+**Prompt 3: La app compartida**
+*Contexto: con la cola hecha, faltaba conectarla a supabase-js y a la interfaz.*
+```
+propón colaboracion-en-la-app
+```
+
+**Qué hizo Claude Code:**
+Antes de escribir el change encontró tres problemas que nadie había previsto: la API devuelve como máximo 1 000 filas y un
+registro puede tener 5 000 (el adaptador pagina), la integridad (SRI) solo se puede exigir con la versión UMD de
+supabase-js cargada por `<script>`, e `input.js` leía la posición de un nodo arrastrado por referencia, que un cambio ajeno
+sustituye. Antes de escribir en el proyecto remoto pidió permiso al PO.
+
+**Impacto en el proyecto:**
+Definió los componentes de la app compartida (`transporte-supabase.js`, `colaboracion.js`) y demostró en el navegador,
+con dos usuarios contra el remoto, que los cambios llegan de uno a otro (311, 709 y 244 ms).
 
 ### **2.3. Descripción de alto nivel del proyecto y estructura de ficheros**
 
@@ -189,49 +227,344 @@ Vale, ¿cómo paso esto a Claude Code?
 Creó la estructura inicial del repositorio (commit `5ea5e8a`) y el `CLAUDE.md`, que es el contexto del
 que parten todas las sesiones de Claude Code.
 
-<!-- Pendiente: prompt de la sesión 1 (F1, estructura frontend/, backend/ y shared/). -->
+**Prompt 2: Separar el prototipo en módulos, con una línea base**
+*Contexto: sesión 2, F1. El prototipo era un único `app.js`; el change `modularizar-frontend` lo separaba en módulos ES.*
+```
+/opsx:apply
+```
+
+**Qué hizo Claude Code:**
+Antes de mover nada guardó una línea base (la salida de la skill `run-trazo-mermaid` dibujando en el navegador) y en esa
+primera tarea paró dos veces: la skill fallaba por un 404 de `/favicon.ico`, y la spec decía que al abrir se ven
+«5 nodos · 5 conexiones» cuando el código no generaba nada al arrancar. Tras la decisión del PO, movió los archivos con
+`git mv` y extrajo `geometry`, `recognizer`, `kinds/` y `model` sin DOM, y después `render`, `input` y `main`.
+
+**Impacto en el proyecto:**
+Fijó la estructura del frontend que sigue vigente: módulos puros que los tests importan desde Node y una sola dirección
+de dependencias, con una red de seguridad (salida idéntica a la línea base) para el refactor.
 
 ### **2.4. Infraestructura y despliegue**
 
-<!-- Pendiente: sesión 8 del plan (D1, Dockerfile y despliegue). -->
+**Prompt 1: Dónde alojarlo**
+*Contexto: sesión 12, D1. El frontend es estático y el backend ya estaba en el proyecto remoto de Supabase.*
+```
+vamos con D1, explora dónde alojarlo
+```
+
+**Qué hizo Claude Code:**
+Leyó el PRD, el repositorio y `frontend/` (438 KB, sin build, rutas por hash). Comparó GitHub Pages con Actions,
+Cloudflare Pages y Netlify, y recomendó GitHub Pages por tenerlo todo en el repositorio y los tests en el mismo workflow.
+Comprobó en `colaboracion.js` que el enlace de invitación no se rompe bajo un subdirectorio.
+
+**Impacto en el proyecto:**
+La elección de alojamiento quedó razonada con alternativas, y llevó al workflow `pages.yml`: tests y publicación en cada
+push a `develop`.
+
+**Prompt 2: Un job de backend en el CI**
+*Contexto: el change de despliegue solo ejecutaba los tests del frontend antes de publicar.*
+```
+¿tendria sentido añadir un job de backend ?
+```
+
+**Qué hizo Claude Code:**
+Comprobó que era viable sin secretos (Docker en `ubuntu-latest`, `npm ci` con el lockfile y las claves leídas de
+`supabase status`) y recomendó un workflow aparte, `ci.yml`, que corre en cada PR y no bloquea la publicación, con
+`pull_request` y nunca `pull_request_target`. Después provocó un fallo a propósito en un test del backend para comprobar
+que el CI lo detectaba.
+
+**Impacto en el proyecto:**
+Los 146 tests de RLS y funciones pasaron a ejecutarse solos en cada PR, con un Supabase completo en el runner.
 
 ### **2.5. Seguridad**
 
-<!-- Pendiente: sesiones 1 (F1, securityLevel 'strict'), 5 (B2, JWT de Supabase y RLS) y 6 (B4, permisos
-por operación). Los riesgos se detectaron al diseñar el backend: ver la bitácora, sesión 0, prompts 5 y 6. -->
+**Prompt 1: Etiquetas hostiles en la vista previa**
+*Contexto: sesión 2, F1, change `vista-previa-segura`. Con diagramas compartidos, una etiqueta llega al navegador de todos
+los miembros.*
+```
+haz el commit y luego /opsx:apply
+```
+
+**Qué hizo Claude Code:**
+Escapó `&`, `<` y `>` como entidades de Mermaid, activó `securityLevel: 'strict'` y mostró los errores con
+`textContent`. Comprobó en el navegador que `<img src=x onerror=alert(1)>`, `<b>sí</b>` y `<script>` se ven como texto,
+y ejecutó el mismo guion contra `develop` como control: ahí se inyectaba el `<img>` y saltaba `alert(1)`.
+
+**Impacto en el proyecto:**
+Cerró la vía de XSS antes de que hubiera colaboración, y el control demostró que la prueba detecta el ataque.
+
+**Prompt 2: Realtime, RLS y los `DELETE`**
+*Contexto: sesión 7, S1. El agente había decidido por su cuenta publicar en Realtime solo las inserciones.*
+```
+exlpicame tu decision 2
+```
+
+**Qué hizo Claude Code:**
+Antes de responder consultó la documentación de Supabase: los `DELETE` no pasan por la RLS ni se filtran por diagrama, así
+que publicarlos filtraría metadatos de diagramas ajenos. Con el sí del PO lo dejó escrito como riesgo en el diseño.
+
+**Impacto en el proyecto:**
+Es la razón de que el modelo sea un registro que solo crece (`diagram_ops`, solo `INSERT` publicados) y no tablas de
+nodos y aristas que se borran.
+
+**Prompt 3: El token en la URL**
+*Contexto: sesión 11, F5, durante la prueba de un invitado nuevo.*
+```
+He visto que el token aparece en la URL ¿esto es seguro?
+```
+
+**Qué hizo Claude Code:**
+Distinguió dos tokens. La sesión que vuelve del correo de confirmación viaja en el fragmento (no llega a servidores ni al
+`Referer`) pero queda en la barra, el historial y las capturas, y lo delicado es el `refresh_token`: propuso borrarla al
+arrancar. El token de invitación es un secreto portador por diseño (siete días, reutilizable), acotado por el fragmento y
+por `location.replace`.
+
+**Impacto en el proyecto:**
+Convirtió una duda del PO en un requisito: `main.js` borra la sesión de la dirección con `history.replaceState` al arrancar.
 
 ### **2.6. Tests**
 
-<!-- Pendiente: sesiones 3 (F3, fixtures de trazos y de operaciones compartidas) y 11 (B6, test de
-convergencia). -->
+**Prompt 1: Ajustar el reconocedor con unos trazos y validarlo con otros**
+*Contexto: sesión 6, F3. El PO grabó trazos reales con el S Pen en la tablet (modo `?grabar`).*
+```
+ya tienes el archivo @frontend/test/fixtures/trazos/s-pen-validacion.json
+```
+
+**Qué hizo Claude Code:**
+Había ajustado el reconocedor con los 30 primeros trazos; midió los 30 nuevos sin reajustar (rectángulo 10/10, rombo
+10/10, elipse 8/10), se detuvo como decía el diseño y el PO eligió reajustar con los 60 y grabar otros 30, que dieron
+10/10, 10/10 y 9/10. El test pasó a exigir el 90 % por forma en cada archivo y en el conjunto, con un control negativo
+de etiquetas intercambiadas.
+
+**Impacto en el proyecto:**
+Una medición honesta del reconocedor: ajuste y validación separados, sin bajar el umbral ni descartar muestras.
+
+**Prompt 2: Medir la latencia y decidir con datos**
+*Contexto: sesión 9. El PRD dejaba abierto si Postgres Changes era lo bastante rápido y si cada operación podía ir en
+su propia llamada.*
+```
+/opsx:apply
+```
+
+**Qué hizo Claude Code:**
+Escribió un script que mide cuánto tarda una operación en llegar de un miembro a otro, con sus cálculos probados sin
+Supabase, y midió ocho veces contra el remoto. Descubrió que dando la suscripción por hecha con `SUBSCRIBED` se perdían
+operaciones, y arregló el script para esperar el mensaje `system` de Postgres Changes.
+
+**Impacto en el proyecto:**
+Dos decisiones de arquitectura con datos reales: se quedó Postgres Changes (p95 de 538–579 ms) y F4 incorporó
+`apply_ops`, porque 30 operaciones en serie tardaban 2,5 s. La espera al mensaje `system` pasó a ser un requisito del
+cliente.
+
+**Prompt 3: Romper la política a propósito**
+*Contexto: sesión 13, S3. Faltaba probar que Realtime solo reparte las operaciones a los miembros.*
+```
+commitea los artefactos del change y luego /opsx:apply
+```
+
+**Qué hizo Claude Code:**
+Los tests fallaron: Realtime rechazaba la suscripción del anónimo, al contrario de lo que decía la spec. Paró y se lo
+explicó al PO, que eligió cambiar la spec. Para comprobar que el test detecta una brecha, abrió la política de lectura a
+`using (true)`: el usuario ajeno recibió las operaciones y el test falló. `db reset` lo devolvió a verde.
+
+**Impacto en el proyecto:**
+El test de S3 detecta de verdad un fallo de la RLS, y el proyecto aprendió que Realtime ofrece una barrera más fuerte de la
+que se había supuesto.
 
 ---
 
 ### 3. Modelo de Datos
 
-<!-- Pendiente: sesiones 4 (B1, migraciones) y 9 (B5, registro de operaciones). -->
+**Prompt 1: Borrado lógico**
+*Contexto: sesión 7, S1, explorando el esquema. El agente había presentado opciones para borrar diagramas.*
+```
+Si elijo la A el borrado sería definitivo ¿cierto? y si quisiera un borrado lógico, es decir, que no se elimine de la base de datos sino que se marque como borrado para poder recuperarlo de una "papelera"?
+```
+
+**Qué hizo Claude Code:**
+Confirmó que el borrado era definitivo y explicó que el lógico (`deleted_at`) convierte borrar en un `UPDATE`, que una
+política por fila no puede limitar por columna; eso obliga a que borrar sea una función. Propuso tres niveles
+(definitivo, solo en la base de datos y papelera completa) y el PO eligió el segundo.
+
+**Impacto en el proyecto:**
+La columna `diagrams.deleted_at`, las funciones `delete_diagram` y `restore_diagram`, y la regla de que un diagrama
+borrado solo lo ve su dueño. Decidirlo antes de tener datos evitó una migración.
+
+**Prompt 2: ¿Dónde está el estado del diagrama?**
+*Contexto: sesión 9.*
+```
+¿el estado actual de un diagrama se consigue aplicando todas sus operaciones? ¿no se guarda un su estado actual en ningun momento?
+```
+
+**Qué hizo Claude Code:**
+Confirmó que el grafo no se guarda en ningún sitio: se reproduce el registro `diagram_ops`, y la ficha `diagrams` solo
+guarda tipo, título y dirección. Explicó por qué (una sola implementación de `apply`, y los `DELETE` de tablas de nodos no
+pasarían por la RLS de Realtime) y su coste: un tope de 5 000 operaciones por diagrama, del orden de 1 MB.
+
+**Impacto en el proyecto:**
+Dejó explícita la decisión central del modelo de datos, que la sección 3 del readme describe: el registro es la fuente de
+verdad y no hay instantáneas.
 
 ---
 
 ### 4. Especificación de la API
 
-<!-- Pendiente: sesiones 5 (B3, API REST y OpenAPI) y 6 (B4, protocolo WebSocket). -->
+**Prompt 1: Las funciones de servidor y sus errores**
+*Contexto: sesión 8, S2. Sin escrituras directas en las tablas, toda la API de escritura son funciones.*
+```
+/opsx:propose funciones-servidor
+```
+
+**Qué hizo Claude Code:**
+Comprobó en la base real que `extensions.gen_random_bytes` existe y en la documentación de PostgREST que un `RAISE` con
+SQLSTATE `PTxyz` devuelve ese estado HTTP. Escribió la propuesta con tres capacidades nuevas y siete decisiones, y
+detectó un riesgo que nadie pedía: `ops.js` lanzaba una excepción si una operación no traía `node` o `edge`, así que un
+editor modificado podría hacer caer a todos los clientes. Lo añadió al alcance.
+
+**Impacto en el proyecto:**
+Fijó la convención de errores de la API (404 que no distingue, 403, 410, 422 y 409) y el orden de las comprobaciones de
+`apply_op`.
+
+**Prompt 2: Un gesto en una sola llamada**
+*Contexto: sesión 10. La medida había dado 2,5 s para una ráfaga de 30 operaciones enviadas una a una.*
+```
+sí, propón apply-ops
+```
+
+**Qué hizo Claude Code:**
+Leyó `model.js` y la migración de `apply_op`, propuso partir F4 en tres changes empezando por `apply_ops` (para escribir la
+cola del cliente una sola vez) y definió la firma: `apply_ops(p_diagram_id, p_ops jsonb) returns bigint[]` con
+`[{op_id, op}]`, de 1 a 500 operaciones, reintento por operación y una función interna `write_ops` que comparten
+`apply_op` y `apply_ops`.
+
+**Impacto en el proyecto:**
+Es el endpoint principal de la sección 4: 30 operaciones pasaron de 1 981 ms a 188 ms en el remoto.
 
 ---
 
 ### 5. Historias de Usuario
 
-<!-- Pendiente: redactar las 3 historias (dibujar juntos, invitar, recuperar tras un corte) en la
-sesión 12. -->
+**Prompt 1: Faltaba gestionar diagramas**
+*Contexto: sesión 5, revisando el readme y el PRD.*
+```
+Viendo el readme y el PRD me parece que no cubre crear, abrir ni borrar diagramas, al menos en el frontend
+```
+
+**Qué hizo Claude Code:**
+Comprobó que el backend sí lo cubría pero ningún bloque del frontend lo usaba, y listó cinco huecos: crear, abrir (sin
+ruta no funcionaba recargar), borrar (qué ve quien lo tiene abierto), renombrar (`setMeta` no admitía `title`) y qué
+hace la app sin sesión. Propuso 1 h más en F5, y el PO pidió compensarla con un recorte.
+
+**Impacto en el proyecto:**
+Un hueco de producto que habría aparecido en la demo. La tercera historia pasó a ser **HU-03 · Gestionar mis
+diagramas**.
+
+**Prompt 2: Un único editor**
+*Contexto: sesión 9. Al PO le preocupaba el desorden con muchos editores y propuso turnos de edición (`notas/ideas.md`).*
+```
+Mira las ideas que te adjunto, creo que solventarian los problemas de latencia pero creo que cambian bastante la aplicación, incluyendo decisiones ya tomadas. Dime qué costo tendría implementarlas
+```
+
+**Qué hizo Claude Code:**
+Respondió que los turnos no arreglan la latencia (con un solo editor el reparto tarda igual), que chocan con los
+criterios de HU-01 y que necesitarían Presence, fuera del MVP. Estimó cada variante (de 2 a 6 h más reescribir PRD y
+specs) y propuso una alternativa casi gratis: que el dueño cambie el rol de un miembro.
+
+**Impacto en el proyecto:**
+Evitó reabrir la edición simultánea ya probada y llevó a que HU-02 incluyera los roles; cambiar el rol después
+(`set_member_role`) acabó recortado por presupuesto en la sesión 11.
 
 ---
 
 ### 6. Tickets de Trabajo
 
-<!-- Pendiente: sesión 12 (tickets de B4, F4 y B1/B5). -->
+**Prompt 1: ¿Hace falta recortar?**
+*Contexto: sesión 11, F5. Con la fecha de entrega cerca, el PO pidió al consejo de asesores (skill `llm-council`) que
+cuestionara la premisa del recorte.*
+```
+/llm-council ¿consideras realmente necesario recortar F5?
+```
+
+**Qué hizo Claude Code:**
+Repitió el análisis con la cuenta delante: sin recortar, todo cabía por 0,75 h. Los asesores coincidieron en que ese
+margen era ficticio por los desvíos anteriores y porque la suma no incluía bitácora, PR ni entrega. El veredicto fue no
+decidir el recorte, sino el orden y un punto de corte: primero lo imprescindible, renombrar y borrar si quedaba tiempo,
+`set_member_role` el último, con un tope duro de 2,5 h.
+
+**Impacto en el proyecto:**
+El orden y el tope se convirtieron en el diseño y las tareas del change `gestion-diagramas-minima`.
+
+**Prompt 2: Convertir el orden y el tope en un ticket**
+*Contexto: el mismo día, tras el consejo.*
+```
+/opsx:propose con este orden y este tope
+```
+
+**Qué hizo Claude Code:**
+Leyó el código de la app compartida, las migraciones de invitaciones, las políticas RLS y las specs, y descubrió que **no
+existía ninguna ruta que aceptara invitaciones**: sin `#/i/<token>`, el enlace copiado no habría llevado a ningún sitio.
+Creó el change `gestion-diagramas-minima` con una capability nueva, nueve decisiones de diseño y tareas con horas, con un
+grupo previo fuera del tope y una tarea de decisión de corte a mitad de trabajo.
+
+**Impacto en el proyecto:**
+El ticket cerró un hueco que el PRD no veía (la ruta de aceptación) y dejó el tope escrito. Es el formato de todos los
+tickets del proyecto: un change de OpenSpec que se propone, se aplica y se archiva.
+
+**Prompt 3: La decisión de corte**
+*Contexto: la tarea 5.1 del change era decidir, a mitad de trabajo, si entraban renombrar y borrar.*
+```
+Sí, la tarea 5.1 entra
+```
+
+**Qué hizo Claude Code:**
+Antes de escribir código añadió los requisitos (seis escenarios de renombrar y cuatro de borrar), una decisión de diseño
+y sus tareas. Lo implementó en TDD, y para comprobar que los tests detectan algo subió a propósito el límite del cliente
+a 300 caracteres: fallaron el driver y los tests unitarios.
+
+**Impacto en el proyecto:**
+F5 terminó dentro del tope de 2,5 h, con todo salvo `set_member_role`, y el recorte quedó documentado en vez de
+descubrirse en la demo.
 
 ---
 
 ### 7. Pull Requests
 
-<!-- Pendiente: las 3 PR más representativas al cierre del proyecto. -->
+**Prompt 1: Una PR por bloque**
+*Contexto: sesión 3. El agente venía abriendo una rama y una PR por cada change de OpenSpec.*
+```
+¿donde pone "una change, una rama, una PR"? creo que sería mejor una PR por cada bloque del PRD
+```
+
+**Qué hizo Claude Code:**
+Buscó en el repositorio y vio que no era una regla: la había generalizado él mismo en la bitácora a partir de un prompt
+puntual. El readme ya decía «cada bloque de trabajo en una rama».
+
+**Impacto en el proyecto:**
+El PO corrigió una norma inventada por el agente. Desde entonces, cada bloque del PRD va en una rama y una PR contra
+`develop`, con sus changes uno tras otro (está en `CLAUDE.md`).
+
+**Prompt 2: Abrir la PR y probar el CI en ella**
+*Contexto: sesión 12, D1.*
+```
+1 Sí, sube la rama y abre la PR. 2 prueba directamente en la PR. 3 Hecho ¿puedes comprobarlo?
+```
+
+**Qué hizo Claude Code:**
+Comprobó con `gh api` la configuración de Pages, subió la rama y abrió la PR #15. El job `backend` del CI aplicó las seis
+migraciones y pasó los 146 tests; después provocó un fallo a propósito, vio el job en rojo y lo revirtió.
+
+**Impacto en el proyecto:**
+La PR #15 demostró en el CI real, y no solo en la spec, que un test del backend que falla se ve en la PR.
+
+**Prompt 3: Archivar antes de la PR**
+*Contexto: sesión 13, S3. El PO había preguntado por qué en D1 se archivó después de fusionar.*
+```
+En ese caso hubo que hacer una PR antes para probar la CI implementada. Ahora /opsx:archive y luego push y PR
+```
+
+**Qué hizo Claude Code:**
+Archivó el change (avisó de una tarea sin marcar y de que el delta añadía un solo requisito), sincronizó la spec principal,
+subió la rama y abrió la PR #18 contra `develop`.
+
+**Impacto en el proyecto:**
+Fijó el orden habitual: change aplicado y archivado, después la PR, para que lo que llega a `develop` incluya las specs
+al día.

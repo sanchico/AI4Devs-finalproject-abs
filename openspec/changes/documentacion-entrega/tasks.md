@@ -43,7 +43,7 @@ y la 2 cubre los grupos 5 a 8 (unas 2 h).
 
 ## 8. prompts.md y revisión final (0,5 h)
 
-- [ ] 8.1 Completar en `prompts.md` las secciones 2.2 a 7 (como mucho 3 prompts por sección) con los candidatos de la bitácora y el mismo formato, añadir el giro a Supabase en 2.1 y quitar los comentarios «Pendiente». Verificar con `grep -n "Pendiente" prompts.md` que no queda ninguno.
+- [x] 8.1 Completar en `prompts.md` las secciones 2.2 a 7 (como mucho 3 prompts por sección) con los candidatos de la bitácora y el mismo formato, añadir el giro a Supabase en 2.1 y quitar los comentarios «Pendiente». Verificar con `grep -n "Pendiente" prompts.md` que no queda ninguno.
 - [ ] 8.2 Revisión final del readme: el índice enlaza bien, no queda «previsto», «pendiente», Spring, WebSocket, Maven ni Flyway salvo en la línea de la mejora futura, y `node --test "frontend/**/*.test.js"` sigue en verde. Verificar con `grep -niE "previst|pendiente|spring|websocket|maven|flyway" readme.md`.
 
 ## Workflow follow-up
