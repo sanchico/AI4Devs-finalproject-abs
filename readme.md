@@ -128,16 +128,31 @@ e importación de código Mermaid.
 
 > Proporciona imágenes y/o videotutorial mostrando la experiencia del usuario desde que aterriza en la aplicación, pasando por todas las funcionalidades principales.
 
-*Pendiente:* las capturas se generarán al final del desarrollo (sesión 12) con la skill
-`run-trazo-mermaid`. Recorrido previsto:
+La interfaz tiene dos zonas: el **lienzo** a la izquierda, donde se dibuja, y a la derecha la **vista previa** renderizada
+con Mermaid y el **código**, que se actualizan con cada trazo. Abajo, una leyenda recuerda qué forma da cada trazo en el
+tipo de diagrama elegido. Las capturas están hechas con la skill `run-trazo-mermaid` (Playwright), que dibuja con el
+ratón por el mismo camino que el lápiz.
 
-1. Pantalla inicial con un diagrama de ejemplo: lienzo a la izquierda y vista previa y código Mermaid
-   a la derecha.
-2. Dibujar un rectángulo, un rombo y una elipse, y ver cómo se convierten en nodos.
-3. Conectar dos formas con un trazo y editar la etiqueta de un nodo y de un conector.
-4. Iniciar sesión y abrir "Mis diagramas".
-5. Invitar a otro usuario y ver a los dos dibujando en el mismo diagrama desde dos dispositivos.
-6. Copiar el código Mermaid generado.
+**1. Al entrar: un diagrama de ejemplo.** Sin cuenta ni red, la app abre un flujo de ejemplo para probarla. Se puede
+dibujar encima o pulsar «Limpiar».
+
+![Diagrama de ejemplo: lienzo con un flujo de cinco nodos y su vista previa Mermaid](docs/img/recorrido-1-ejemplo.png)
+
+**2. Dibujar.** Al elegir «Estados (UML)» la app empieza un diagrama vacío de ese tipo (pide confirmación si había nodos) y
+la leyenda cambia: rectángulo → estado, rombo → elección, elipse → inicio/fin `[*]`. Cada trazo cerrado se convierte en
+la forma limpia al levantar el lápiz; una línea de una forma a otra crea la transición. Un toque sobre un nodo abre el
+editor de su etiqueta.
+
+![Diagrama de estados dibujado a mano: inicio, Pendiente, una elección, Pagado y Cancelado, con su vista previa](docs/img/recorrido-2-estados.png)
+
+**3. Obtener el Mermaid.** La pestaña «Código Mermaid» muestra el texto generado recorriendo el grafo, y «Copiar código»
+lo lleva al portapapeles para pegarlo en GitHub, Notion, Obsidian o la documentación.
+
+![Pestaña de código con el stateDiagram-v2 generado](docs/img/recorrido-3-codigo.png)
+
+**4. Colaborar.** «Mis diagramas» pide entrar con correo y contraseña o crear una cuenta (con confirmación por correo).
+
+![Panel de entrada con correo, contraseña, «Entrar» y «Crear cuenta»](docs/img/recorrido-4-entrar.png)
 
 ### **1.4. Instrucciones de instalación:**
 > Documenta de manera precisa las instrucciones para instalar y poner en marcha el proyecto en local (librerías, backend, frontend, servidor, base de datos, migraciones y semillas de datos, etc.)
