@@ -399,48 +399,76 @@ flowchart LR
 
 > Enumera y describe las prácticas de seguridad principales que se han implementado en el proyecto, añadiendo ejemplos si procede
 
-Prácticas previstas (*pendiente de implementar*):
-
-- **Autenticación con JWT:** el backend valida la firma del token de Supabase con sus claves públicas
-  (JWKS), además del emisor y la audiencia `authenticated`. Se valida tanto en la API como en el
-  WebSocket.
-- **Token en el primer mensaje del WebSocket, no en la URL:** el navegador no permite cabeceras en
-  WebSocket, y las URL acaban registradas en los logs.
-- **Renovación y caducidad:** el cliente renueva el token antes de que caduque; el servidor cierra la
-  conexión si caduca sin renovarse.
-- **Permisos por operación:** el servidor comprueba el rol (dueño, editor o lector) en cada operación
-  recibida, no solo al conectar. Un lector recibe un error si intenta modificar.
-- **No revelar la existencia de recursos ajenos:** un diagrama del que no se es miembro responde 404, no
-  403.
-- **Seguridad de fila (RLS) en Supabase:** Supabase publica automáticamente las tablas del esquema
-  `public` en su propia API REST. Se activa RLS sin políticas en todas las tablas para cerrar esa vía; el
-  backend se conecta con un rol de servidor.
-- **Prevención de XSS:** la vista previa de Mermaid usa `securityLevel: 'strict'`. Con diagramas
-  compartidos, una etiqueta como `<img src=x onerror=alert(1)>` se ejecutaría en el navegador de todos
-  los miembros; con `strict` se muestra como texto.
-- **Validación de entrada:** esquema de cada operación, etiquetas de 200 caracteres como máximo y 500 nodos
-  por diagrama.
-- **Invitaciones:** tokens aleatorios de 32 bytes con caducidad de 7 días.
-- **Secretos:** solo en variables de entorno; `.env` excluido del repositorio.
+- **RLS en todas las tablas y lectura solo para miembros.** Las cuatro tablas tienen la seguridad de fila activada. El rol
+  `anon` (la clave pública sin sesión) no tiene ningún permiso, y `authenticated` solo tiene `SELECT`, filtrado por
+  políticas que usan `member_role(diagram_id)`: quien no es miembro recibe cero filas. Las invitaciones solo las lee el
+  dueño, y un diagrama borrado solo lo ve su dueño.
+  ```sql
+  create policy diagram_ops_lectura on public.diagram_ops
+    for select to authenticated using (public.member_role(diagram_id) is not null);
+  ```
+- **Ninguna escritura directa en las tablas.** Solo se escribe a través de funciones `security definer` con
+  `search_path` vacío (todo va cualificado, así que nadie puede colar un objeto con el mismo nombre). Se pueden ejecutar
+  solo como `authenticated`; las auxiliares (`raise_api_error`, `validate_op`, `write_ops`…) no tienen permiso de
+  ejecución para nadie. Además, las tablas y funciones que se creen en el futuro nacen cerradas
+  (`alter default privileges … revoke all`).
+- **Permisos en cada operación, no solo al abrir.** `apply_op` y `apply_ops` comprueban el rol del usuario en cada
+  llamada: un lector recibe 403, y si un dueño cambiara el rol de alguien, valdría desde su siguiente operación.
+- **Errores que no revelan lo ajeno.** Un diagrama que no existe y uno del que no se es miembro responden igual (404
+  `not_found`); una invitación desconocida y una caducada, también (404 `invite_invalid`). Cada rechazo es un `RAISE`
+  con SQLSTATE `PT<estado>` y una clave estable (403 `forbidden`, 410 `diagram_deleted`, 422 `invalid_op`, 409
+  `op_limit`), que PostgREST convierte en ese estado HTTP.
+- **Realtime sometido a la misma RLS.** Solo se publica `diagram_ops` y solo sus `INSERT` (Realtime no aplicaría la RLS a
+  los `DELETE`). El usuario ajeno con sesión se suscribe al canal y no recibe nada, y la clave pública sin sesión no puede
+  ni suscribirse: Realtime rechaza el filtro porque `anon` no tiene `SELECT`. Lo comprueba `supabase/tests/realtime.test.js`.
+- **Validación de entrada en el servidor**, con las mismas reglas que el cliente (`ops.js`): forma y tipo de cada
+  operación, etiquetas y títulos de 200 caracteres como máximo (contados en UTF-16, como JavaScript), 2 KB por operación,
+  de 1 a 500 operaciones por llamada y un tope de 5 000 operaciones por diagrama. Reenviar un `op_id` devuelve la
+  secuencia ya guardada en lugar de duplicar la operación.
+- **Prevención de XSS.** Con diagramas compartidos, una etiqueta como `<img src=x onerror=alert(1)>` llegaría al navegador
+  de todos los miembros. La vista previa usa Mermaid con `securityLevel: 'strict'`, `<`, `>`, `&` y `|` se escriben como
+  entidades de Mermaid (`escape.test.js`), y todo texto del usuario o del servidor se pinta con `textContent`, nunca con
+  `innerHTML`.
+- **Dependencias por CDN con integridad (SRI).** supabase-js y mermaid.js llevan versión fija y hash `integrity`: si el
+  CDN sirviera otro archivo, el navegador no lo ejecutaría.
+- **Invitaciones:** token aleatorio de 32 bytes (`gen_random_bytes`, 64 caracteres hexadecimales) con caducidad de 7 días.
+  Solo el dueño de un diagrama no borrado puede crearlas, y aceptar no cambia el rol de quien ya es miembro.
+- **Autenticación:** Supabase Auth con correo confirmado y contraseña. La app usa la clave pública (*publishable*), que
+  está pensada para ir en el frontend; la clave de servicio y la contraseña de la base de datos nunca entran en el
+  repositorio, y los `.env` de los scripts están en `.gitignore`. Ni los tests ni el script de medida usan la clave de
+  servicio contra el remoto.
 
 ### **2.6. Tests**
 
 > Describe brevemente algunos de los tests realizados
 
-Tests previstos (*pendiente de implementar*):
+Dos conjuntos con el runner nativo de Node (`node --test`), sin frameworks: **323 tests del frontend**, que no instalan
+nada, y **148 del backend** contra un Supabase local en Docker. Los dos se ejecutan en CI en cada pull request.
 
-- **Reconocedor:** trazos reales grabados con el S Pen (fixtures JSON, al menos 10 por forma). El test
-  mide la precisión por forma, con un mínimo del 90 %. Runner nativo de Node (`node --test`), sin
-  dependencias.
-- **Generación de Mermaid:** para un grafo de ejemplo de cada tipo, el código generado coincide con el
-  esperado.
-- **Operaciones compartidas:** secuencias de operaciones con su grafo resultante, en
-  `shared/fixtures/ops`, ejecutadas tanto por los tests de JavaScript como por los de Java.
-- **API:** tests con MockMvc y tokens simulados: sin token (401), usuario sin acceso (404), lector que
-  intenta editar.
-- **Base de datos:** migraciones y repositorios contra un PostgreSQL real con Testcontainers.
-- **Convergencia:** varios clientes WebSocket envían operaciones concurrentes sobre los mismos elementos;
-  al terminar, todos tienen el mismo estado que el servidor.
+- **Reconocedor con trazos reales.** `reconocedor.test.js` carga los trazos grabados con el S Pen en la tablet (modo
+  `?grabar`, fixtures JSON en `frontend/test/fixtures/trazos/`) y exige al menos un 90 % de acierto por forma y por tipo
+  de diagrama, en cada archivo y en el conjunto. `abiertos.test.js` fija que una línea, una «L», una «U» y un arco siguen
+  siendo conectores.
+- **Generación de Mermaid.** `mermaid-tipos.test.js` y `baseline.test.js` fijan el código completo de un diagrama de Flujo
+  y uno de Estados; `escape.test.js` y `direccion.test.js`, el escape de las etiquetas y la cabecera de dirección.
+- **Operaciones compartidas por cliente y servidor.** Las secuencias de `frontend/test/fixtures/ops/*.json` (cada operación
+  con su resultado y el diagrama final) las ejecuta `fixtures.test.js` en el cliente y `supabase/tests/fixtures-ops.test.js`
+  contra el servidor: el servidor debe aceptar lo que el cliente acepta o descarta por el grafo, y rechazar lo que el
+  cliente rechaza por su forma.
+- **Convergencia.** `convergencia.test.js` simula un servidor que numera y varios clientes con operaciones pendientes, y
+  `collab.test.js` prueba la cola real de `collab.js` con un transporte simulado: tres clientes con gestos aleatorios
+  (semillas 1 a 50) acaban con el mismo grafo y el mismo Mermaid. También cubre los rechazos, los reintentos y los huecos.
+- **Permisos (backend).** `lectura.test.js`, `escritura.test.js` e `invitaciones.test.js` comprueban que un usuario
+  ajeno y la clave pública sin sesión no leen nada, que nadie escribe directamente en las tablas, que un lector no
+  escribe y que una invitación caducada no se acepta. `realtime.test.js` suscribe a cuatro clientes al mismo canal y
+  comprueba que solo el miembro recibe las operaciones; con la política de lectura abierta a propósito, el test falla.
+- **Funciones de servidor.** `apply-op.test.js` y `apply-ops.test.js` cubren la numeración consecutiva con llamadas
+  simultáneas, la idempotencia por `op_id`, el tope de 5 000 y el rechazo entero de un grupo con una operación no válida;
+  `ciclo-de-vida.test.js` y `papelera.test.js`, la creación, el borrado lógico y la restauración.
+- **En el navegador real.** La skill `run-trazo-mermaid` lleva tres drivers de Playwright: dibujar y comprobar el Mermaid
+  (`driver.cjs`), la lista y las invitaciones (`driver-gestion.cjs`) y dos usuarios dibujando a la vez en el mismo
+  diagrama (`driver-colaborativo.cjs`), también contra la URL pública. La aceptación final se hizo además a mano, con un
+  ordenador y una tablet con S Pen.
 
 ---
 

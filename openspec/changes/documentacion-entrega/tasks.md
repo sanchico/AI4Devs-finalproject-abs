@@ -23,8 +23,8 @@ y la 2 cubre los grupos 5 a 8 (unas 2 h).
 
 ## 4. Seguridad y tests: secciones 2.5 y 2.6 (0,5 h)
 
-- [ ] 4.1 Sección 2.5: prácticas implementadas (RLS con lectura solo para miembros, escritura solo por funciones `security definer` con `search_path` vacío, roles en cada operación, códigos `PT4xx`, `anon` sin `SELECT` y Realtime que rechaza la suscripción, Mermaid `strict`, SRI, token de invitación de 64 hex y 7 días, topes de 200 caracteres, 2 KB por operación y 5 000 operaciones, y claves fuera del repo). Verificar cada cifra en `supabase/migrations/` y `frontend/ops.js`.
-- [ ] 4.2 Sección 2.6: tests reales (reconocedor con trazos del S Pen ≥ 90 %, fixtures de operaciones ejecutadas en cliente y servidor, convergencia con red simulada, `collab.js` con transporte simulado, permisos y Realtime en `supabase/tests`, CI y drivers de Playwright), con los números de 1.2. Verificar que cada archivo citado existe.
+- [x] 4.1 Sección 2.5: prácticas implementadas (RLS con lectura solo para miembros, escritura solo por funciones `security definer` con `search_path` vacío, roles en cada operación, códigos `PT4xx`, `anon` sin `SELECT` y Realtime que rechaza la suscripción, Mermaid `strict`, SRI, token de invitación de 64 hex y 7 días, topes de 200 caracteres, 2 KB por operación y 5 000 operaciones, y claves fuera del repo). Verificar cada cifra en `supabase/migrations/` y `frontend/ops.js`.
+- [x] 4.2 Sección 2.6: tests reales (reconocedor con trazos del S Pen ≥ 90 %, fixtures de operaciones ejecutadas en cliente y servidor, convergencia con red simulada, `collab.js` con transporte simulado, permisos y Realtime en `supabase/tests`, CI y drivers de Playwright), con los números de 1.2. Verificar que cada archivo citado existe.
 
 ## 5. Modelo de datos y API: secciones 3 y 4 (0,75 h)
 
