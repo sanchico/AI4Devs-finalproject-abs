@@ -324,14 +324,20 @@ Convirtió una duda del PO en un requisito: `main.js` borra la sesión de la dir
 ### **2.6. Tests**
 
 **Prompt 1: Ajustar el reconocedor con unos trazos y validarlo con otros**
-*Contexto: sesión 6, F3. El PO grabó trazos reales con el S Pen en la tablet (modo `?grabar`).*
+*Contexto: sesión 6, F3. Con los 30 primeros trazos reales del S Pen el rectángulo acertaba 4 de 10. El agente ajustó el
+reconocedor con ellos (9/10, 10/10 y 9/10) y, antes de dar el ajuste por bueno, pidió otra muestra:*
+
+> «Los 30 trazos actuales ya no valen para comprobar el ajuste, porque los usé para elegir los parámetros. Necesito
+> **otros 10 por forma, distintos de los anteriores** […] Mediré con ese archivo sin tocar el reconocedor. Si una forma baja
+> del 90 %, no la reajusto: me detengo y decidimos.»
+
+*El PO grabó los trazos en la tablet (modo `?grabar`) y respondió:*
 ```
 ya tienes el archivo @frontend/test/fixtures/trazos/s-pen-validacion.json
 ```
 
 **Qué hizo Claude Code:**
-Había ajustado el reconocedor con los 30 primeros trazos; midió los 30 nuevos sin reajustar (rectángulo 10/10, rombo
-10/10, elipse 8/10), se detuvo como decía el diseño y el PO eligió reajustar con los 60 y grabar otros 30, que dieron
+Midió los 30 trazos nuevos sin reajustar (rectángulo 10/10, rombo 10/10, elipse 8/10), se detuvo como había anunciado y el PO eligió reajustar con los 60 y grabar otros 30, que dieron
 10/10, 10/10 y 9/10. El test pasó a exigir el 90 % por forma en cada archivo y en el conjunto, con un control negativo
 de etiquetas intercambiadas.
 
@@ -425,14 +431,22 @@ Fijó la convención de errores de la API (404 que no distingue, 403, 410, 422 y
 `apply_op`.
 
 **Prompt 2: Un gesto en una sola llamada**
-*Contexto: sesión 10. La medida había dado 2,5 s para una ráfaga de 30 operaciones enviadas una a una.*
+*Contexto: sesión 10. La medida había dado 2,5 s para una ráfaga de 30 operaciones enviadas una a una. Al explorar F4, el
+agente propuso partirlo en tres changes (`apply-ops`, `cola-colaborativa` y `colaboracion-en-la-app`) y cambiar el orden
+que había recomendado el consejo:*
+
+> «El consejo proponía aplazar `apply_ops` porque había poco tiempo. Con tus 6 h al día ya no hace falta, y además conviene
+> hacerlo antes que `collab.js`. Si la cola se escribe primero con envío en serie, luego hay que reescribir su emisor para
+> mandar un grupo por llamada. […] El primer change sería `apply-ops`. ¿Lo propongo ahora con `/opsx:propose`, o prefieres
+> revisar antes el reparto o la decisión del transporte?»
+
+*El PO aceptó el reparto y el orden:*
 ```
 sí, propón apply-ops
 ```
 
 **Qué hizo Claude Code:**
-Leyó `model.js` y la migración de `apply_op`, propuso partir F4 en tres changes empezando por `apply_ops` (para escribir la
-cola del cliente una sola vez) y definió la firma: `apply_ops(p_diagram_id, p_ops jsonb) returns bigint[]` con
+Leyó `model.js` y la migración de `apply_op`, creó el change y definió la firma: `apply_ops(p_diagram_id, p_ops jsonb) returns bigint[]` con
 `[{op_id, op}]`, de 1 a 500 operaciones, reintento por operación y una función interna `write_ops` que comparten
 `apply_op` y `apply_ops`.
 
@@ -494,7 +508,19 @@ decidir el recorte, sino el orden y un punto de corte: primero lo imprescindible
 El orden y el tope se convirtieron en el diseño y las tareas del change `gestion-diagramas-minima`.
 
 **Prompt 2: Convertir el orden y el tope en un ticket**
-*Contexto: el mismo día, tras el consejo.*
+*Contexto: el veredicto del consejo (respuesta al prompt 1) no decidía qué recortar, sino en qué orden hacerlo y dónde
+parar:*
+
+> | Orden | Pieza | Nota |
+> |---|---|---|
+> | 0 | Subir la PR y probar el invitado nuevo en remoto (≈30 min) | Es el riesgo real |
+> | 1 | «Nuevo», lista y copiar enlace | Núcleo |
+> | 2 | Renombrar y borrar | Solo botones |
+> | 3 | `set_member_role` y su UI | Solo si queda tiempo |
+>
+> «Tope duro para F5: 2,5 h. Lo que falte a ese punto se anota como mejora futura.»
+
+*El PO lo adoptó tal cual como base del change:*
 ```
 /opsx:propose con este orden y este tope
 ```
@@ -510,7 +536,13 @@ El ticket cerró un hueco que el PRD no veía (la ruta de aceptación) y dejó e
 tickets del proyecto: un change de OpenSpec que se propone, se aplica y se archiva.
 
 **Prompt 3: La decisión de corte**
-*Contexto: la tarea 5.1 del change era decidir, a mitad de trabajo, si entraban renombrar y borrar.*
+*Contexto: el change incluía una tarea de decisión (la 5.1) para el punto 2 del orden. Al terminar el núcleo, el agente
+se la devolvió al PO con el dato que le faltaba para decidir:*
+
+> «**Tarea pendiente:** la 5.1 es tuya. Decides si entran renombrar y borrar. No tengo tus horas activas de F5; el núcleo
+> estimado era de 2 h y el tope total es de 2,5 h. Si entran, antes añado su requisito con `/opsx:update`.»
+
+*Tras subir la rama y abrir la PR #14, el PO respondió:*
 ```
 Sí, la tarea 5.1 entra
 ```
@@ -543,7 +575,15 @@ El PO corrigió una norma inventada por el agente. Desde entonces, cada bloque d
 `develop`, con sus changes uno tras otro (está en `CLAUDE.md`).
 
 **Prompt 2: Abrir la PR y probar el CI en ella**
-*Contexto: sesión 12, D1.*
+*Contexto: sesión 12, D1. El agente hizo todo lo que no publicaba nada (6 de 20 tareas) y se paró con tres preguntas:*
+
+> «1. **¿Subo `feat/d1-despliegue` y abro la PR contra `develop`?** […] Al abrir la PR, `ci.yml` se ejecuta solo y cubre la
+> 1b.3 y la comprobación de la 1.2.
+> 2. **Docker:** ¿lo arrancas para que haga la 1b.2 en local, o lo pruebo directamente en la PR? Recomiendo la PR […]
+> 3. **Antes de fusionar, tus dos pasos de GitHub (3.2):** Settings → Pages → Source «GitHub Actions», y Settings →
+> Environments → `github-pages`, permitir la rama `develop`.»
+
+*El PO respondió a las tres por orden:*
 ```
 1 Sí, sube la rama y abre la PR. 2 prueba directamente en la PR. 3 Hecho ¿puedes comprobarlo?
 ```
@@ -556,7 +596,11 @@ migraciones y pasó los 146 tests; después provocó un fallo a propósito, vio 
 La PR #15 demostró en el CI real, y no solo en la spec, que un test del backend que falla se ve en la PR.
 
 **Prompt 3: Archivar antes de la PR**
-*Contexto: sesión 13, S3. El PO había preguntado por qué en D1 se archivó después de fusionar.*
+*Contexto: sesión 13, S3. El agente había dejado escrito en las tareas que el change se archivaría después de fusionar la
+PR, y el PO preguntó por qué («¿por qué propones opsx archive despues de fusionar?»). El agente reconoció que lo había
+copiado por inercia del caso de la PR #17 y que contradecía la convención de `CLAUDE.md` (cada change se archiva en su
+rama antes de proponer el siguiente), así que recomendó archivar antes de abrir la PR. El PO explicó el porqué de aquel
+caso y pidió seguir la convención:*
 ```
 En ese caso hubo que hacer una PR antes para probar la CI implementada. Ahora /opsx:archive y luego push y PR
 ```
