@@ -414,7 +414,29 @@ verdad y no hay instantáneas.
 
 ### 4. Especificación de la API
 
-**Prompt 1: Las funciones de servidor y sus errores**
+**Prompt 1: El tipo de diagrama no debe cambiar**
+*Contexto: sesión 8, S2, explorando las funciones de servidor. El PO acababa de comprobar que `create_diagram` escribía
+el tipo y el título en `diagrams` sin dejar rastro en `diagram_ops`, que es la fuente de verdad, y el agente había
+propuesto que `create_diagram` insertara un `setMeta` como primera operación. En ese momento `setMeta` podía cambiar
+también el tipo de diagrama.*
+```
+No se si es correcto que setMeta pueda cambiar el tipo de diagrama ya dibujado. Ahora mismo estamos usando un subconjunto muy reducido de formas pero mas adelante, si incluimos más formas o más tipos de diagramas habrá formas incompatibles
+```
+
+**Qué hizo Claude Code:**
+Leyó `flow.js`, `state.js` y los specs y le dio la razón: hoy el cambio solo reinterpreta tres formas compartidas, pero
+con tipos nuevos dejaría formas sin sentido y, en colaboración, un editor cambiaría las reglas del lápiz de los demás.
+Comparó cuatro opciones y recomendó fijar el tipo al crear, que además cierra el hueco de `create_diagram` y simplifica
+`apply_op`. Con «Opción 1, tipo fijo al crear; el modo local se mantiene» del PO, preguntó qué haría entonces el
+selector de tipo del modo local y señaló la trampa de «Deshacer» tras cambiar de tipo; el PO eligió «A, cambiar de tipo
+es empezar un diagrama nuevo. En el aviso añadir 'esta acción no se puede deshacer'».
+
+**Impacto en el proyecto:**
+Cambió el contrato de la API: `create_diagram(p_kind)` recibe solo el tipo y lo fija, y un `setMeta` con `kind` se
+rechaza con 422 `invalid_op` en el servidor (`validate_op`) y en el cliente (`ops.js`). Llevó el PRD a la v0.7.3 y al
+change `tipo-fijo-y-etiquetas`.
+
+**Prompt 2: Las funciones de servidor y sus errores**
 *Contexto: sesión 8, S2. Sin escrituras directas en las tablas, toda la API de escritura son funciones.*
 ```
 /opsx:propose funciones-servidor
@@ -430,7 +452,7 @@ editor modificado podría hacer caer a todos los clientes. Lo añadió al alcanc
 Fijó la convención de errores de la API (404 que no distingue, 403, 410, 422 y 409) y el orden de las comprobaciones de
 `apply_op`.
 
-**Prompt 2: Un gesto en una sola llamada**
+**Prompt 3: Un gesto en una sola llamada**
 *Contexto: sesión 10. La medida había dado 2,5 s para una ráfaga de 30 operaciones enviadas una a una. Al explorar F4, el
 agente propuso partirlo en tres changes (`apply-ops`, `cola-colaborativa` y `colaboracion-en-la-app`) y cambiar el orden
 que había recomendado el consejo:*
@@ -575,7 +597,7 @@ El PO corrigió una norma inventada por el agente. Desde entonces, cada bloque d
 `develop`, con sus changes uno tras otro (está en `CLAUDE.md`).
 
 **Prompt 2: Abrir la PR y probar el CI en ella**
-*Contexto: sesión 12, D1. El agente hizo todo lo que no publicaba nada (6 de 20 tareas) y se paró con tres preguntas:*
+*Contexto: sesión 12, D1. Esta sesión iba sobre implementar el despliegue y la CI. El agente hizo todas las tareas que no publicaban nada (6 de 20 tareas) y se paró con tres preguntas:*
 
 > «1. **¿Subo `feat/d1-despliegue` y abro la PR contra `develop`?** […] Al abrir la PR, `ci.yml` se ejecuta solo y cubre la
 > 1b.3 y la comprobación de la 1.2.
