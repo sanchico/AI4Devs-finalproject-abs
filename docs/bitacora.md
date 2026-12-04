@@ -1594,7 +1594,7 @@ comprueba que la PR#11 esta cerrada, cambia a develop y /opsx:explore
 - **Resultado:** `develop` al día; ningún change activo.
 - **Impacto:** deja claro que la rama de S2 sale de `develop` ya fusionado.
 
-**Prompt 2: explorar S2**
+**Prompt 2: explorar S2. Tuve que repetir el comando especifinacado que hable español porque el agente se saltó esta norma del CLAUDE.md respondiendo en ingles en el prompt anterior**
 
 ```
 Hablame en español /opsx:explore  S2

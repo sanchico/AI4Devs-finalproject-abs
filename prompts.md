@@ -178,38 +178,44 @@ con Pointer Events.
 Validó la idea en la tablet antes de invertir en estructura. Sus componentes son los que se separan en
 módulos en el primer bloque del MVP.
 
-**Prompt 2: La cola colaborativa del cliente**
-*Contexto: sesión 10, F4. El servidor ya ordenaba las operaciones (`apply_ops`); faltaba la pieza del cliente que envía
-lo propio y aplica lo ajeno.*
+**Prompt 2: ¿Automerge en vez de last-writer-wins?**
+*Contexto: sesión 1bis, antes de escribir código de colaboración, configurando OpenSpec. El agente había puesto en
+`openspec/config.yaml` «Servidor autoritativo, last-writer-wins por campo, una sola instancia» y, a petición del PO, había
+explicado el punto 2: los conflictos se resuelven por campo y no por nodo. Entonces el backend previsto era Java.*
 ```
-/opsx:propose cola-colaborativa
-```
-
-**Qué hizo Claude Code** (resumen de la [bitácora](docs/bitacora.md), sesión 10):
-Diseñó `collab.js` como módulo puro con el transporte inyectado (`subscribe`, `load`, `send`). La decisión clave fue
-guardar el diagrama **confirmado** y los grupos **pendientes**, y mostrar siempre confirmado más pendiente: aplicar lo
-ajeno sobre lo que se ve rompe la convergencia. Lo implementó en TDD en cuatro grupos y comprobó con mutaciones que el
-test de convergencia (tres clientes, 50 semillas) detecta los fallos.
-
-**Impacto en el proyecto:**
-La colaboración quedó probada en Node, sin red ni Docker, antes de conectarla a Supabase. Es el componente que hace que
-todos los clientes lleguen al mismo diagrama.
-
-**Prompt 3: La app compartida**
-*Contexto: con la cola hecha, faltaba conectarla a supabase-js y a la interfaz.*
-```
-propón colaboracion-en-la-app
+respecto al punto 2 he visto que la libreria automerge tiene una implementación en Java ¿sería un cambio muy profundo usar automerge en vez de last-writer-wins? no toques nada, sólo respondeme por chat
 ```
 
 **Qué hizo Claude Code:**
-Antes de escribir el change encontró tres problemas que nadie había previsto: la API devuelve como máximo 1 000 filas y un
-registro puede tener 5 000 (el adaptador pagina), la integridad (SRI) solo se puede exigir con la versión UMD de
-supabase-js cargada por `<script>`, e `input.js` leía la posición de un nodo arrastrado por referencia, que un cambio ajeno
-sustituye. Antes de escribir en el proyecto remoto pidió permiso al PO.
+Respondió que sí sería un cambio profundo: tocaba cinco bloques del PRD, el modelo de datos y el protocolo. Para campos
+discretos como los de un nodo, Automerge también resuelve por «gana el último»; solo gana en la edición de texto letra a
+letra y sin conexión, dos cosas fuera de alcance. A cambio se perdían la validación en el servidor y el deshacer, podía
+quedar una arista colgando, exigía WASM en un frontend sin build y el binding de Java era poco maduro. Recomendó mantener
+last-writer-wins.
 
 **Impacto en el proyecto:**
-Definió los componentes de la app compartida (`transporte-supabase.js`, `colaboracion.js`) y demostró en el navegador,
-con dos usuarios contra el remoto, que los cambios llegan de uno a otro (311, 709 y 244 ms).
+Fijó el diseño de los dos componentes de la colaboración, sin librerías de CRDT: el servidor ordena y valida cada
+operación (`apply_op` y `apply_ops`) y el cliente (`collab.js`) aplica el registro en ese orden con la misma función
+`apply` de `ops.js`.
+
+**Prompt 3: Agrupar las ráfagas en la cola del cliente**
+*Contexto: sesión 9, explorando F4 (la colaboración). Al leer `apply_op` el agente había visto que `clear()` envía N
+`removeNode` en serie y que, con un solo envío a la vez, lo que se dibuja detrás de una ráfaga llega tarde. El PO acababa
+de decidir adelantar el proyecto remoto de Supabase para medir la latencia:*
+```
+vale, volvemos a /opsx:explore adelantamos el proyecto supabase remoto para medir. Explícame lo de agrupar las ráfagas en F4
+```
+
+**Qué hizo Claude Code:**
+Localizó las ráfagas en el código: vaciar el lienzo (N `removeNode`) y deshacerlo (N `addNode` y E `addEdge`). Explicó el
+bloqueo en cabeza y comparó cuatro opciones. Descartó enviar varias llamadas a la vez, porque el servidor puede numerarlas
+en otro orden y un `addEdge` quedaría antes de su `addNode`. Descartó también una operación compuesta, que cambiaba el
+formato del registro ya probado en F2, F3 y S2. Recomendó una cola por gestos desde el principio y una llamada por gesto,
+condicionada a lo que diera la medida, y el PO se quedó con esa opción.
+
+**Impacto en el proyecto:**
+Definió el componente `collab.js`: cada gesto se envía como un grupo, en orden y de uno en uno. La medida confirmó después
+que hacía falta `apply_ops` (sección 4).
 
 ### **2.3. Descripción de alto nivel del proyecto y estructura de ficheros**
 
@@ -242,6 +248,22 @@ primera tarea paró dos veces: la skill fallaba por un 404 de `/favicon.ico`, y 
 **Impacto en el proyecto:**
 Fijó la estructura del frontend que sigue vigente: módulos puros que los tests importan desde Node y una sola dirección
 de dependencias, con una red de seguridad (salida idéntica a la línea base) para el refactor.
+
+**Prompt 3: Sin dependencias en el frontend**
+*Contexto: sesión 12, D1, preparando el workflow que ejecuta los tests y publica `frontend/` en GitHub Pages.*
+```
+el proyecto no tiene dependencias, ¿verdad? todo se descarga desde CDN
+```
+
+**Qué hizo Claude Code:**
+Lo comprobó en `package.json` y en `index.html`. `frontend/` no tiene dependencias propias: el navegador descarga
+supabase-js y mermaid desde un CDN, con `integrity`, y las fuentes de Google. Las dependencias de la raíz (`supabase`,
+`postgres`, `@supabase/supabase-js` y `openspec`) son solo para los tests del backend y las herramientas de desarrollo.
+
+**Impacto en el proyecto:**
+Dejó clara la división del repositorio: `frontend/` se sirve tal cual, sin build ni `npm install`, y la raíz con
+`package.json` solo hace falta para el backend. El job de tests del frontend y la publicación no instalan nada. También
+quedó dicho que sin acceso a los CDN la app no arranca.
 
 ### **2.4. Infraestructura y despliegue**
 
@@ -277,20 +299,22 @@ Los 146 tests de RLS y funciones pasaron a ejecutarse solos en cada PR, con un S
 
 ### **2.5. Seguridad**
 
-**Prompt 1: Etiquetas hostiles en la vista previa**
-*Contexto: sesión 2, F1, change `vista-previa-segura`. Con diagramas compartidos, una etiqueta llega al navegador de todos
-los miembros.*
+**Prompt 1: Una versión antigua de Mermaid**
+*Contexto: sesión 2, F1. La vista previa segura (etiquetas escapadas y Mermaid con `securityLevel: 'strict'`) ya estaba
+hecha, y el agente trabajaba con mermaid.js 10.9.1, la versión que cargaba el prototipo por CDN.*
 ```
-haz el commit y luego /opsx:apply
+¿en qué documento dice que se use la 10.9.1? ¿no es un poco antigua ya? ¿hay riesgos por usar una version antigua?
 ```
 
 **Qué hizo Claude Code:**
-Escapó `&`, `<` y `>` como entidades de Mermaid, activó `securityLevel: 'strict'` y mostró los errores con
-`textContent`. Comprobó en el navegador que `<img src=x onerror=alert(1)>`, `<b>sí</b>` y `<script>` se ven como texto,
-y ejecutó el mismo guion contra `develop` como control: ahí se inyectaba el `<img>` y saltaba `alert(1)`.
+Comprobó que ningún documento justificaba la 10.9.1: venía del prototipo. `npm audit` daba 10 avisos para esa versión, y
+el más grave estaba en el DOMPurify que lleva dentro, del que depende el modo `strict`. La 10.9.8, la 11.17.2 y la 12.3.0
+no tenían ningún aviso. Recomendó la 10.9.8 con SRI y dejar el salto de versión mayor para más adelante. Con el sí del
+PO propuso el change `actualizar-mermaid`, calculó el hash SRI, lo contrastó y comprobó que el ejemplo se veía igual.
 
 **Impacto en el proyecto:**
-Cerró la vía de XSS antes de que hubiera colaboración, y el control demostró que la prueba detecta el ataque.
+El PO detectó un riesgo de seguridad que el agente había dado por bueno. La app carga Mermaid 10.9.8 con `integrity`
+(después también supabase-js 2.119.0), y el readme pide revisar la versión de mermaid.js.
 
 **Prompt 2: Realtime, RLS y los `DELETE`**
 *Contexto: sesión 7, S1. El agente había decidido por su cuenta publicar en Realtime solo las inserciones.*
@@ -323,7 +347,25 @@ Convirtió una duda del PO en un requisito: `main.js` borra la sesión de la dir
 
 ### **2.6. Tests**
 
-**Prompt 1: Ajustar el reconocedor con unos trazos y validarlo con otros**
+**Prompt 1: ¿Seguro que Mermaid no admite `TD`?**
+*Contexto: sesión 2, F1. Los diagramas de Estados se dibujaban mal hacia abajo. Al proponer el arreglo, el agente afirmó
+que `direction TD` no es válido en `stateDiagram-v2` y propuso traducir `TD` a `TB` solo al generar el código de
+Estados.*
+```
+¿estas seguro de que mermaid no admite direction TD? usa context7 si es necesario
+```
+
+**Qué hizo Claude Code:**
+La documentación de Context7 no enumeraba los valores, así que buscó las reglas del lexer en el código de Mermaid. En la
+10.9.1 solo existen `TB`, `BT`, `LR` y `RL`; en la 11.17.2 aparece `TD`, pero solo en la gramática de los diagramas de
+flujo. Renderizó Estados con `TD` en las dos versiones y en ambas se dibujaban estados de más. Dejó la evidencia en el
+`design.md` del change.
+
+**Impacto en el proyecto:**
+La decisión se apoya en la gramática de dos versiones y no en una sola prueba, y quedó fijada por un test:
+`direccion.test.js` comprueba que Estados escribe `TB` donde el modelo guarda `TD`.
+
+**Prompt 2: Ajustar el reconocedor con unos trazos y validarlo con otros**
 *Contexto: sesión 6, F3. Con los 30 primeros trazos reales del S Pen el rectángulo acertaba 4 de 10. El agente ajustó el
 reconocedor con ellos (9/10, 10/10 y 9/10) y, antes de dar el ajuste por bueno, pidió otra muestra:*
 
@@ -344,15 +386,18 @@ de etiquetas intercambiadas.
 **Impacto en el proyecto:**
 Una medición honesta del reconocedor: ajuste y validación separados, sin bajar el umbral ni descartar muestras.
 
-**Prompt 2: Medir la latencia y decidir con datos**
+**Prompt 3: Medir la latencia donde hay red**
 *Contexto: sesión 9. El PRD dejaba abierto si Postgres Changes era lo bastante rápido y si cada operación podía ir en
-su propia llamada.*
+su propia llamada. El agente había recomendado medir antes de decidir, y el proyecto remoto de Supabase no se iba a
+crear hasta el despliegue (D1), así que solo había el Supabase local.*
 ```
-/opsx:apply
+Me parece que no tiene mucho sentido medir latencia en local, va a ser siempre muy baja ¿qué opinas? ¿deberiamos adelantar el proyecto supabase remoto?
 ```
 
 **Qué hizo Claude Code:**
-Escribió un script que mide cuánto tarda una operación en llegar de un miembro a otro, con sus cálculos probados sin
+Le dio la razón en parte (en local no hay red) y propuso adelantar solo la parte de D1 que crea el proyecto remoto
+(crear, enlazar y subir las migraciones), con tres motivos: no añadía horas, destapaba antes las diferencias del Supabase
+alojado y daba el dato antes de escribir `collab.js`. Ya en el change `medir-latencia`, escribió un script que mide cuánto tarda una operación en llegar de un miembro a otro, con sus cálculos probados sin
 Supabase, y midió ocho veces contra el remoto. Descubrió que dando la suscripción por hecha con `SUBSCRIBED` se perdían
 operaciones, y arregló el script para esperar el mensaje `system` de Postgres Changes.
 
@@ -360,21 +405,6 @@ operaciones, y arregló el script para esperar el mensaje `system` de Postgres C
 Dos decisiones de arquitectura con datos reales: se quedó Postgres Changes (p95 de 538–579 ms) y F4 incorporó
 `apply_ops`, porque 30 operaciones en serie tardaban 2,5 s. La espera al mensaje `system` pasó a ser un requisito del
 cliente.
-
-**Prompt 3: Romper la política a propósito**
-*Contexto: sesión 13, S3. Faltaba probar que Realtime solo reparte las operaciones a los miembros.*
-```
-commitea los artefactos del change y luego /opsx:apply
-```
-
-**Qué hizo Claude Code:**
-Los tests fallaron: Realtime rechazaba la suscripción del anónimo, al contrario de lo que decía la spec. Paró y se lo
-explicó al PO, que eligió cambiar la spec. Para comprobar que el test detecta una brecha, abrió la política de lectura a
-`using (true)`: el usuario ajeno recibió las operaciones y el test falló. `db reset` lo devolvió a verde.
-
-**Impacto en el proyecto:**
-El test de S3 detecta de verdad un fallo de la RLS, y el proyecto aprendió que Realtime ofrece una barrera más fuerte de la
-que se había supuesto.
 
 ---
 
@@ -436,21 +466,27 @@ Cambió el contrato de la API: `create_diagram(p_kind)` recibe solo el tipo y lo
 rechaza con 422 `invalid_op` en el servidor (`validate_op`) y en el cliente (`ops.js`). Llevó el PRD a la v0.7.3 y al
 change `tipo-fijo-y-etiquetas`.
 
-**Prompt 2: Las funciones de servidor y sus errores**
-*Contexto: sesión 8, S2. Sin escrituras directas en las tablas, toda la API de escritura son funciones.*
+**Prompt 2: El mismo tope en tres capas**
+*Contexto: la misma exploración de la sesión 8. Cerrado el tipo fijo, el agente pasó al tope de 200 caracteres en las
+etiquetas, que el PRD pedía al servidor pero ni `ops.js` ni la interfaz aplicaban: «Si lo dejamos así, el servidor
+rechazaría algo que el cliente ya ha pintado». Propuso comprobarlo en la interfaz, en `ops.js` y en `apply_op`, y
+preguntó: «¿Te parece bien el tope en las tres capas y este reparto en dos changes?». El PO preguntó:*
 ```
-/opsx:propose funciones-servidor
+¿a qué te refieres con tope en 3 capas?
 ```
 
 **Qué hizo Claude Code:**
-Comprobó en la base real que `extensions.gen_random_bytes` existe y en la documentación de PostgREST que un `RAISE` con
-SQLSTATE `PTxyz` devuelve ese estado HTTP. Escribió la propuesta con tres capacidades nuevas y siete decisiones, y
-detectó un riesgo que nadie pedía: `ops.js` lanzaba una excepción si una operación no traía `node` o `edge`, así que un
-editor modificado podría hacer caer a todos los clientes. Lo añadió al alcance.
+Explicó el papel de cada comprobación del mismo límite. El `maxlength` del campo evita que el usuario normal vea un
+error. `ops.js` rechaza la operación como `invalid` para que nada inválido se pinte ni se envíe, aunque llegue de un
+fixture, de otro cliente o de un texto pegado. `apply_op` es la única barrera de verdad, porque un cliente manipulado
+llama a la API directamente. Añadió que el servidor nunca es más estricto que el cliente y calculó que, con 200
+caracteres, una operación honrada no llega al límite de 2 KB. Con el sí del PO creó el change `tipo-fijo-y-etiquetas`
+para el frontend, que se aplicó antes que `funciones-servidor`.
 
 **Impacto en el proyecto:**
-Fijó la convención de errores de la API (404 que no distingue, 403, 410, 422 y 409) y el orden de las comprobaciones de
-`apply_op`.
+Fijó la regla de validación de la API: el cliente y el servidor aplican los mismos topes (200 caracteres en etiquetas y
+título, contados en UTF-16 como en JavaScript, y 2 KB por operación). Lo que el cliente acepta, el servidor no lo
+rechaza: `fixtures-ops.test.js` envía al servidor las mismas fixtures que ejecuta el cliente.
 
 **Prompt 3: Un gesto en una sola llamada**
 *Contexto: sesión 10. La medida había dado 2,5 s para una ráfaga de 30 operaciones enviadas una a una. Al explorar F4, el
