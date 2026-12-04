@@ -2657,3 +2657,134 @@ En ese caso hubo que hacer una PR antes para probar la CI implementada. Ahora /o
 - **Preguntas del PO sin respuesta:** si las 33 h son un tope duro y qué puntúa la rúbrica del curso.
 
 **Horas:** 1 (acumulado 32 h de 33). Quedan P2 (1,5 h en su versión recortada) y el cambio de `pages.yml` a `main`: el total llegaría a unas 33,5 h, 0,5 h por encima del tope. P2 no se recorta (requisito del curso), así que habrá que decidir qué se deja fuera dentro de P2.
+
+## Sesión 14 · 27 nov – 5 dic 2026 · P2: documentación de la entrega (change `documentacion-entrega`)
+
+**Objetivo:** P2, el último bloque del PRD: poner al día el readme y completar `prompts.md`. Antes, crear las dos ramas de entrega.
+
+**Fase del ciclo de vida:** documentación de todas las fases (producto, arquitectura, datos, API, historias, tickets y PR) y pull request.
+
+### Prompts
+
+**Prompt 1: el estado de git y las dos ramas de entrega**
+
+```
+¿cual es el estado actual de git? ¿la rama actual esta fusionada con develop?
+```
+
+- **Qué hizo el agente:** comprobó que `feat/s3-realtime-con-rls` estaba fusionada en `develop` por la PR #18. Después, el PO preguntó qué significaba `&&` en un comando que le había propuesto («¿que significa && en ese comando de git que me has propuesto?»), pidió crear `feature/entrega-2-ABS` desde `develop` y `feature/entrega-1-ABS` desde `main`, y las publicó con upstream («publica ambas ramas»).
+- **Resultado:** las dos ramas existen en el remoto.
+- **Impacto:** las dos entregas del curso (la 1 sobre `main`, la 2 sobre `develop`) quedan preparadas antes de tocar la documentación.
+
+**Prompt 2: explorar la documentación y comprobar qué queda**
+
+```
+/opsx:explore documentacion
+```
+
+```
+solo deberia quedarpor hacer el bloque P2 ¿es así?
+```
+
+- **Qué hizo el agente:** repasó el readme, `prompts.md`, el PRD y la bitácora. Confirmó que solo quedaba P2 (más el cambio de `pages.yml` a `main` al entregar). Antes, el PO había cambiado el modelo a Opus y renombrado la sesión («/model opus», «/rename sesion 14»).
+- **Resultado:** solo respuesta en el chat.
+- **Impacto:** acota la sesión a P2, que no se recorta porque es requisito del curso.
+
+**Prompt 3: auditar el readme sección por sección**
+
+```
+haz la auditoría del readme sección por sección
+```
+
+- **Qué hizo el agente:** leyó el readme entero sin editarlo y lo comparó con el código, las migraciones y `CLAUDE.md`. Casi todo describía el plan con Java que se dejó atrás: «el MVP no está implementado», servidor WebSocket, Spring Boot, Maven, Flyway, dos tablas de instantáneas y un OpenAPI de una API REST que no existe. Además, `CLAUDE.md` y el PRD daban por hecho `set_member_role`, que no está implementado.
+- **Resultado:** lista de discrepancias por sección; sin cambios.
+- **Impacto:** es la base del change siguiente y evita escribir la documentación de memoria.
+
+**Prompt 4: proponer el change**
+
+```
+/opsx:propose
+```
+
+- **Qué hizo el agente:** creó la rama `docs/p2-documentacion-entrega` desde `develop` y el change `documentacion-entrega` con propuesta, diseño (8 decisiones), 19 tareas y `skip_specs` (no toca `openspec/specs/`). Estimó 4,5 h frente a las 3 h que preveía P2.
+- **Resultado:** commit `64b41a1`.
+- **Impacto:** deja la documentación como un change con tareas verificables en lugar de una reescritura sin forma.
+
+**Prompt 5: aplicar el change**
+
+```
+/opsx:apply
+```
+
+- **Qué hizo el agente:** hizo las 19 tareas. Corrigió la frase sobre `set_member_role` en `CLAUDE.md` y el PRD; reescribió el readme con la URL de Pages, las secciones 2.1 a 2.6 con Supabase, el modelo de datos sacado de la migración, un OpenAPI de `apply_ops`, `create_invite` y `accept_invite` con la tabla del canal Realtime, y las historias, tickets (TM-S1, TM-S2 y TM-F4) y PR (#11, #13 y #15). Antes de lanzar el driver de Playwright contra el proyecto remoto, que crea y borra sus propios diagramas, pidió permiso al PO («Sí, ejecútalo (Recomendado)») y sacó 7 capturas para `docs/img/`. Completó en `prompts.md` las secciones 2.2 a 7. Validó los bloques de Mermaid con la versión 10.9.8 y el OpenAPI con Redocly. Pasó los 323 tests del frontend y los 148 del backend.
+- **Resultado:** commits `a2b7d57` a `5a440a4` (10 commits).
+- **Impacto:** el readme describe el producto real y se puede seguir para probarlo con dos usuarios.
+
+**Prompt 6: citar lo que proponía el agente antes del prompt**
+
+```
+En prompts.md, en la seccion 6 los prompts 2 y 3 fueron respuestas a cosas que proponia el agente como respuesta a un prompt anterior. No tiene mucho sentido poner los pormpts literales sin mencionar eso que proponía el agente
+```
+
+- **Qué hizo el agente:** corrigió la sección 6 y buscó el mismo defecto en el resto. Encontró otros cuatro prompts de respuesta (2.6, 4, 7 P2 y 7 P3). En todos citó la propuesta del agente, tomada de `docs/sesiones/*.txt`, antes del prompt del PO. La cabecera de `prompts.md` explica ahora el formato.
+- **Resultado:** `986d101`.
+- **Impacto:** los prompts de respuesta se entienden solos y la evaluación del proceso es más fiel.
+
+**Prompt 7: añadir el prompt del tipo fijo a la sección 4**
+
+```
+Este prompt lo considero relevante para añadirlo a prompts.md en el apartado 4: especificaciones de la API
+```
+
+- **Qué hizo el agente:** (con el prompt 4 de la sesión 8 seleccionado en el IDE) lo añadió como Prompt 1 de la sección 4, con su contexto y el impacto en la API: `create_diagram(p_kind)` fija el tipo y un `setMeta` con `kind` se rechaza con 422. Comprobó el rechazo en `funciones_base.sql` y en `ops.js` antes de escribirlo.
+- **Resultado:** `938f5ab`.
+- **Impacto:** la sección 4 recoge una decisión de diseño que cambió el contrato de la API.
+
+**Prompt 8: menos comandos de OpenSpec en `prompts.md`**
+
+```
+En general, los prompts que son sólo comandos opsx creo que son poco relevantes ¿puedes revisar si hay otros prompts más relevantes para incluir en prompts.md? no confirmes los cambios, quiero revisarlos
+```
+
+- **Qué hizo el agente:** repasó los prompts de la bitácora y sustituyó siete prompts que eran solo un comando por preguntas y decisiones del PO: Automerge frente a last-writer-wins, agrupar las ráfagas, «sin dependencias» y CDN, la versión antigua de Mermaid, `TD` en Mermaid, medir la latencia donde hay red y el tope en tres capas. Dejó los comandos que el contexto citado hace comprensibles y no confirmó nada. Después el PO pidió dos veces «haz el commit».
+- **Resultado:** `bca2c20` (el PO modificó el archivo entre medias; salió en el mismo commit).
+- **Impacto:** `prompts.md` muestra decisiones del PO en lugar de comandos.
+
+**Prompt 9: archivar el change**
+
+```
+/opsx:archive
+```
+
+- **Qué hizo el agente:** comprobó que los artefactos y las 19 tareas estaban completos y que no había delta specs, y movió el change a `openspec/changes/archive/2026-12-05-documentacion-entrega/`.
+- **Resultado:** `296de7f`.
+- **Impacto:** no queda ningún change activo.
+
+### Uso en `prompts.md`
+
+| Sección de `prompts.md` | Prompts candidatos |
+|---|---|
+| 4. Especificación de la API | 7 (el tipo fijo, ya incluido) |
+| 7. Pull Requests | 1 (las dos ramas de entrega) |
+| Nota sobre el proceso | 6 y 8 (el PO corrige cómo se documentan los prompts: citar la propuesta del agente y evitar los comandos sueltos) |
+
+### Correcciones
+
+- **Inventé el literal de un prompt.** En la sección 6 (prompt 3) escribí «Proponer el change» sin comprobarlo; el literal era `/opsx:propose con este orden y este tope`. Lo comprobé contra el registro y lo arreglé.
+- **Contexto equivocado en 7 P3.** No reflejaba lo que preguntó el PO (por qué el agente proponía archivar después de fusionar). Lo corregí.
+- **Prompts de respuesta sin su contexto.** Cinco prompts de `prompts.md` eran respuestas a una propuesta del agente y no la citaban. El PO lo detectó en la sección 6 (prompt 6); busqué el resto y los arreglé.
+- **La documentación daba por hecho `set_member_role`.** `CLAUDE.md` y el PRD lo describían como implementado y no lo está (ni la función ni la interfaz). Lo corregí en la tarea 1.1.
+- **Un reemplazo salió desplazado una línea.** Al sustituir un prompt con un script de empalme, dejó una línea suelta y faltó una línea en blanco. Lo vi al revisar el diff y lo arreglé a mano. Al reemplazar también retiré contenido (la prueba de XSS con `<img onerror>`, la política abierta de S3 y la convención de errores de la API) y se lo dije al PO para que decidiera si lo quería conservar.
+- **Pequeños fallos de herramienta:** Python no está instalado (usé `node`) y los reemplazos de texto en archivos con CRLF fallaban en `node`; pasé a `Edit` y a un script de empalme que conserva el fin de línea.
+- **Un commit incluyó cambios del PO.** `prompts.md` ya tenía ediciones suyas sin confirmar y salieron en mi commit. Se lo avisé en el momento.
+
+### Pendiente
+
+- **Publicar la rama `docs/p2-documentacion-entrega` y abrir la PR contra `develop`.** Aún no está en el remoto; pide confirmación al PO antes de publicar.
+- **Al entregar:** el disparador de `pages.yml` pasa de `develop` a `main`, y hay que decidir qué lleva cada rama `feature/entrega-*-ABS` y cuándo actualizarlas.
+- Siguen de la sesión 13: el aviso neutro al crear una cuenta con correo ya registrado, recordar el token de invitación al volver de confirmar el correo, el CI obligatorio para fusionar, probar la gestión de diagramas con el S Pen, y lo que S3 no cubre (perder el acceso con el canal abierto y Realtime contra el remoto).
+- **Sin implementar, solo documentado:** `set_member_role` y el botón de restaurar.
+- **`prompts.md` retiró** la prueba de XSS, la política abierta de S3, la convención de errores de la API y la paginación de 1 000 filas; siguen en el readme y la bitácora.
+- **Preguntas del PO sin respuesta:** si las 33 h son un tope duro y qué puntúa la rúbrica del curso.
+
+**Horas:** 1,75 (acumulado 33,75 h de 33). Se pasa del tope en 0,75 h. P2 se previó en 3 h y el change estimó 4,5 h: el script mide los huecos de menos de 30 minutos y la sesión se repartió en seis días, así que la cifra es una estimación a la baja.
