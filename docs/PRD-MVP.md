@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Estado | Vigente: es el PRD de la entrega. Sustituye a la v0.6, que se conserva como mejora futura en [PRD-backend-java.md](PRD-backend-java.md) |
-| Versión | 0.7.7 · 19 nov 2026 (resultado de la medida de latencia: se queda Postgres Changes, F4 lleva `apply_ops` y espera la confirmación de Postgres Changes al abrir). La 0.7.6, del mismo día, puso la cola de F4 por gestos y adelantó el proyecto remoto a la sesión 9. La 0.7.5, del mismo día, añadió `set_member_role` a F5. La 0.7.4, del 18 nov, ordenó las comprobaciones y la validación de `apply_op`, los errores de las funciones y las invitaciones reutilizables. La 0.7.3, del mismo día, fijó el tipo de diagrama al crear y puso tope a las etiquetas. La 0.7.2, del 17 nov, añadió el borrado lógico y el proyecto remoto en D1. La 0.7.1, del 16 nov, corrigió la regla de las operaciones pendientes. La 0.7, del 13 nov, adoptó la alternativa con todo el backend en Supabase; antes "Alternativa A, revisión 2", del 11 nov |
+| Versión | 0.7.8 · 5 dic 2026 (la versión 0.7.7 hacía referencia a contenidos de la v0.6: se copian dichos contenidos para que no sea necesario leer la v0.6). La 0.7.7, del 19 nov, dio el resultado de la medida de latencia: se queda Postgres Changes, F4 lleva `apply_ops` y espera la confirmación de Postgres Changes al abrir. La 0.7.6, del mismo día, puso la cola de F4 por gestos y adelantó el proyecto remoto a la sesión 9. La 0.7.5, del mismo día, añadió `set_member_role` a F5. La 0.7.4, del 18 nov, ordenó las comprobaciones y la validación de `apply_op`, los errores de las funciones y las invitaciones reutilizables. La 0.7.3, del mismo día, fijó el tipo de diagrama al crear y puso tope a las etiquetas. La 0.7.2, del 17 nov, añadió el borrado lógico y el proyecto remoto en D1. La 0.7.1, del 16 nov, corrigió la regla de las operaciones pendientes. La 0.7, del 13 nov, adoptó la alternativa con todo el backend en Supabase; antes "Alternativa A, revisión 2", del 11 nov |
 | Base | `develop` con F1 y F2 cerrados (sesión 4 de la [bitácora](bitacora.md), más F2) |
 | Presupuesto | 29,25 h en total: 8 h gastadas hasta la sesión 4, 3 h previstas de F2 (ya hecho) y 18,25 h por hacer (16,5 h hasta la v0.7.4; `set_member_role` suma 0,5 h a F5 y `apply_ops` 1,25 h a F4) |
 | Motivo | F1 costó 5,25 h frente a 3 h previstas y la sesión 4 fue un arreglo no planificado de 2,25 h; al plan v0.6 ya no le caben sus 32 h |
@@ -29,14 +29,18 @@ indicada. Hasta la v0.6 el documento es el que hoy se conserva como [PRD-backend
 | 0.7.5 | 19 nov 2026 | Alcance | F5 añade `set_member_role`: el dueño pasa a un miembro de editor a lector o al revés; quien pierde el permiso de escribir pasa a solo lectura al recibir el 403. El recorte "invitaciones solo como editor" ya no quita los lectores. F5 sube a 3,5 h y el total a 28 h | Preocupación del PO por el desorden con muchos editores. Se descartaron los turnos de edición (un único editor que se pide o se concede): no reducen la latencia, contradicen los criterios 1 a 3 y necesitan Presence, que está fuera del MVP; sesión 9, análisis en `notas/ideas.md` |
 | 0.7.6 | 19 nov 2026 | Plan | La cola de pendientes de F4 guarda un grupo por gesto y deshacer también envía sus operaciones; si la latencia medida lo pide, `apply_ops` envía cada grupo en una llamada. La creación del proyecto remoto (parte de D1) pasa a la sesión 9 para medir la latencia antes de F4. Las operaciones `clear` y `restore` quedan fuera de alcance. Horas sin cambios: `apply_ops` es condicional | Vaciar un diagrama de 20 nodos son 20 llamadas en serie y deshacerlo 45; lo que se dibuja detrás llega a los demás con segundos de retraso y rompe el criterio 1. Medir en local no sirve: la latencia que cuenta es la de la red. `clear` y `restore` quitan la ráfaga de vaciar pero no la de borrar un nodo con conectores, y cambian el formato de operaciones de F2, F3 y S2; sesión 9 |
 | 0.7.7 | 19 nov 2026 | Plan | Resultado de la medida contra el proyecto remoto (`eu-west-1`): p95 del reparto de 538 a 579 ms, así que se queda Postgres Changes; una ráfaga de 30 operaciones tarda 2,5–2,6 s, así que F4 lleva `apply_ops` (+1,25 h, F4 pasa a 3,25 h y el total a 29,25 h). Al abrir, F4 espera el mensaje `system` de Postgres Changes y no solo `SUBSCRIBED` | Tres ejecuciones sin perdidas de `supabase/scripts/medir-latencia.js`, tras cinco previas. Con solo `SUBSCRIBED` se perdían operaciones (4 de 5 en local, 3 en una ejecución remota). En local el reparto ya tarda de 0 a ~500 ms: más de la mitad de la latencia es de Realtime, no de la red; sesión 9, change `medir-latencia` |
+| 0.7.8 | 5 dic 2026 | Redacción | Copia de la v0.6 los once criterios de terminado, la lista de lo que queda fuera y los bloques F3, F5 y P2, que antes solo se citaban («como en la v0.6»), e indica el estado de cada criterio y de cada punto de F5 al cerrar P2. El resumen describe el producto sin remitir a la v0.6. Alcance, arquitectura y horas sin cambios | Pregunta del PO en la sesión 14: un revisor no podía ver los criterios 1–5, 8, 10 y 11 sin abrir `PRD-backend-java.md`, que la sección 3 ni enlazaba |
 
 ## 1. Resumen
 
-El producto y los criterios de terminado son los de la v0.6: una pizarra colaborativa en la que varios
-usuarios dibujan con lápiz en el mismo diagrama y todos ven el mismo grafo y el mismo Mermaid. Cambia
-dónde vive el backend:
+pen2mermaid es una pizarra colaborativa en la que varios usuarios dibujan con lápiz en el mismo diagrama y
+todos ven el mismo grafo y el mismo Mermaid. Cada usuario crea, abre, renombra y borra sus diagramas e invita
+a otros por enlace. Los criterios de terminado están en la sección 3. La presencia y la recuperación tras
+cortes quedan para una segunda versión.
 
-- **Desaparece Spring Boot.** No hay servidor propio, ni contenedor, ni WebSocket propio.
+Todo el backend es Supabase:
+
+- **No hay servidor propio**, ni contenedor, ni WebSocket propio.
 - **La autoridad es PostgreSQL.** Una función `apply_op` comprueba el permiso, pone la operación en orden
   y la guarda. La seguridad de fila (RLS) decide quién lee qué.
 - **Supabase Realtime reparte las operaciones** a los clientes conectados.
@@ -44,15 +48,21 @@ dónde vive el backend:
 - **Solo hay una implementación de `apply`**, la de JavaScript. El servidor ordena y autoriza; no
   interpreta el grafo.
 
-Los bloques F2, F3, F4, F5 y P2 se mantienen casi iguales. Los seis bloques de backend (B1–B6, 14 h) se
-sustituyen por tres (S1–S3, 6,5 h) y el despliegue baja de 1,5 h a 0,5 h.
+El trabajo se reparte en bloques de frontend (F1–F5), de backend en Supabase (S1–S3), despliegue (D1) y
+documentación (P1 y P2); están en la sección 6.
 
-Como en la v0.6, el frontend cubre crear, abrir, renombrar y borrar diagramas, y la presencia y la
+Hasta la v0.6 el backend era un servidor Spring Boot con WebSocket. La sección 2 explica por qué se cambió y
+compara las horas de los dos planes.
+
+Como en la v0.6, el frontend cubre crear, abrir, renombrar y borrar diagramas. La presencia y la
 recuperación tras cortes quedan para una segunda versión.
 
 ## 2. Comparación con la v0.6
 
 La v0.6, con Spring Boot, está en [PRD-backend-java.md](PRD-backend-java.md).
+
+Los bloques F2, F3, F4, F5 y P2 se mantienen casi iguales. Los seis bloques de backend (B1–B6, 14 h) se
+sustituyen por tres (S1–S3, 6,5 h) y el despliegue baja de 1,5 h a 0,5 h.
 
 ### Horas
 
@@ -103,22 +113,67 @@ F2 cuenta con sus 3 h previstas en las dos columnas: sus horas reales aún no es
 
 ## 3. Criterios de terminado
 
-Son los de la v0.6 con dos cambios y un matiz:
+Son los once de la v0.6 ([PRD-backend-java.md](PRD-backend-java.md#2-criterios-de-terminado)). La v0.7
+reescribe el 6, el 7 y el 9 para Supabase. Cada criterio lleva una nota con su estado al cerrar P2
+(5 dic 2026).
 
-- **7.** Nadie accede a un diagrama sin ser miembro: ni por la API REST de Supabase, ni llamando a las
-  funciones, ni por Realtime. Lo comprueban tests automáticos con un usuario ajeno y con la clave pública
-  sin sesión.
-- **9.** `node --test` pasa, incluidos los tests de integración contra un Supabase local. Se elimina
-  `mvn verify`. La precisión del reconocedor se mantiene en ≥ 90 % por forma.
-- **6.** Se cumple igual, pero sin instantánea: al abrir o recargar, el cliente reproduce el registro
-  completo de operaciones.
-
-El resto (1–5, 8, 10 y 11) no cambia.
+1. Dos usuarios dibujan a la vez en el mismo diagrama desde dos dispositivos y cada uno ve los cambios
+   del otro en menos de 1 s con la app desplegada.
+   *Estado: cumplido. Reparto medido contra el proyecto remoto con p95 de 538–579 ms (sesión 9). Con la app,
+   de 244 a 709 ms entre dos usuarios (sesión 10). Probado en la URL pública con el ordenador y la tablet
+   (sesión 12).*
+2. Las ediciones simultáneas convergen: tras una ráfaga de operaciones concurrentes, todos los clientes
+   muestran el mismo grafo y el mismo código Mermaid. Lo comprueba un test automático.
+   *Estado: cumplido (`convergencia.test.js` y `collab.test.js`, con tres clientes y semillas 1 a 50).*
+3. Deshacer solo deshace las operaciones propias.
+   *Estado: cumplido (`ops.test.js`: las operaciones ajenas no entran en la pila de deshacer).*
+4. El dueño invita por enlace como editor o como lector. El servidor rechaza las operaciones de un lector.
+   *Estado: cumplido en parte. El servidor admite los dos roles y rechaza al lector con 403 (tests de S2 y S3),
+   pero «Compartir» solo crea enlaces de editor; un lector solo se crea con `npm run preparar:diagrama -- --rol
+   viewer`. El cambio de rol (`set_member_role`) no está implementado. Recortes de la sesión 11.*
+5. Cada usuario crea, abre, renombra y borra sus diagramas desde la app, y recargar la página vuelve al
+   mismo diagrama.
+   *Estado: cumplido, desde «Mis diagramas» (`#/lista`). La lista no muestra el rol de cada diagrama y no hay
+   botón de restaurar uno borrado (la función `restore_diagram` sí existe).*
+6. Al volver otro día el diagrama está intacto: al abrir o recargar, el cliente reproduce el registro
+   completo de operaciones (no hay instantáneas). Si se corta la conexión, el cliente lo avisa y deja de
+   editar; al recargar la página trae el estado actual.
+   *Estado: cumplido (`collab.test.js` cubre el hueco y el cierre del canal).*
+7. Nadie accede a un diagrama sin ser miembro: ni por la API REST de Supabase, ni llamando a las
+   funciones, ni por Realtime. Lo comprueban tests automáticos con un usuario ajeno y con la clave pública
+   sin sesión.
+   *Estado: cumplido (`supabase/tests/`, incluido `realtime.test.js`).*
+8. Las etiquetas no pueden inyectar HTML en la vista previa de ningún usuario.
+   *Estado: cumplido (`escape.test.js` y Mermaid con `securityLevel: 'strict'`).*
+9. `node --test` pasa, incluidos los tests de integración contra un Supabase local. La precisión del
+   reconocedor sobre los trazos grabados es ≥ 90 % por forma.
+   *Estado: cumplido (323 tests del frontend y 148 del backend; `reconocedor.test.js` con los trazos del S Pen).*
+10. La app está desplegada en una URL pública y funciona en la tablet.
+    *Estado: cumplido (GitHub Pages; probado con el S Pen en la sesión 12).*
+11. La ficha y las secciones 1–7 del curso y `prompts.md` están completas, con capturas y 3 pull
+    requests documentadas.
+    *Estado: cumplido con P2 (change `documentacion-entrega`).*
 
 ## 4. Fuera de alcance
 
-Todo lo de la v0.6, incluidas la presencia y la recuperación tras cortes, que quedan para una segunda
-versión (aquí serían Realtime Presence y pedir las operaciones que faltan al reconectar). Además:
+Lo que ya dejaba fuera la v0.6:
+
+- Tipos nuevos: clases UML, ER, mapa mental, secuencia y el resto del PRD completo.
+- Pan y zoom.
+- Ver el cursor o el trazo en curso de otros usuarios; solo se ve el resultado reconocido.
+- Edición simultánea de una misma etiqueta letra a letra: gana el último que la confirma.
+- Edición sin conexión con fusión posterior. Sin sesión, la app funciona como el prototipo (abre con el
+  ejemplo y no guarda nada), y lo dibujado así no se importa al iniciar sesión.
+- Historial de versiones navegable.
+- Importar Mermaid, escritura a mano, autolayout e IA de visión.
+- Vídeo tutorial. (La v0.6 dejaba fuera también el CI con GitHub Actions; D1 lo añadió: `pages.yml` y
+  `ci.yml`.)
+- Para una segunda versión: la **presencia** (aquí sería Realtime Presence) y la **recuperación tras
+  cortes** (pedir las operaciones que faltan al reconectar). En el MVP, tras un corte se recarga la página y
+  las operaciones propias sin confirmar se pierden.
+
+La v0.6 excluía también varias instancias del servidor; con Supabase no hay servidor propio. Además, la
+v0.7 deja fuera:
 
 - Avisar al momento a quien tiene abierto un diagrama que se borra.
 - Compactar el registro de operaciones o guardar instantáneas.
@@ -262,9 +317,17 @@ P1, F1 y F2 están hechos. F2 no cambia con esta alternativa.
 
 ### F3 · Tests del frontend (1,5 h)
 
-Igual que en la v0.6 (incluido `title` en `setMeta`), salvo que las fixtures de operaciones solo las ejecuta JavaScript y viven en
-`frontend/test/`. Se añade un **test de convergencia sin red**: varios clientes simulados con
-operaciones pendientes reciben el mismo registro ordenado y acaban con el mismo grafo.
+- `node --test`, sin dependencias.
+- Modo de grabación de trazos (`?grabar`) y fixtures de rectángulo, rombo y elipse (10 por forma,
+  dibujados con el S Pen).
+- Tests de generación de Mermaid por tipo.
+- `setMeta` acepta también `title`, con su test.
+- **Fixtures de operaciones** en `frontend/test/fixtures/ops/*.json`: una secuencia de operaciones y el grafo
+  esperado. En la v0.6 las ejecutaban también los tests de Java; aquí solo JavaScript, porque `apply` solo
+  existe en `ops.js`.
+- **Test de convergencia sin red** (nuevo en la v0.7): varios clientes simulados con operaciones pendientes
+  reciben el mismo registro ordenado y acaban con el mismo grafo.
+- **Aceptación:** `node --test` en verde; precisión ≥ 90 % por forma.
 
 ### S1 · Proyecto Supabase, esquema y RLS (2,5 h)
 
@@ -358,11 +421,24 @@ operaciones pendientes reciben el mismo registro ordenado y acaban con el mismo 
 
 ### F5 · Login, diagramas e invitaciones (3,5 h)
 
-Igual que en la v0.6 (lista, nuevo, abrir por ruta `#/d/<id>`, renombrar, borrar e invitar), con las
-llamadas de la sección 5. Diferencias:
+Lo que pedía la v0.6, con las llamadas de la sección 5 y el estado al cerrar P2 entre paréntesis:
 
-- Quien tiene abierto un diagrama que se borra ve el aviso al enviar su siguiente operación o al recargar,
-  no al momento.
+- Registro, inicio y cierre de sesión con supabase-js. (Hecho; el registro exige confirmar el correo.)
+- Panel «Mis diagramas» con los propios y los compartidos, el título y el rol de cada uno. (Hecho en
+  `#/lista`, **sin el rol**.)
+- **Nuevo:** crea el diagrama y lo abre vacío. (Hecho, con `create_diagram`.)
+- **Abrir:** cada diagrama tiene su ruta (`#/d/<id>`); abrirlo desde la lista, recargar la página o volver
+  otro día lleva al mismo diagrama. Sin ser miembro, la ruta muestra que el diagrama no existe. (Hecho.)
+- **Renombrar:** el título se envía como `setMeta`. La v0.6 lo editaba en la barra superior; se hizo con
+  «Renombrar» en la lista. (Hecho.)
+- **Borrar:** solo el dueño, con confirmación. (Hecho, con `delete_diagram`.) Quien tiene abierto un diagrama
+  que se borra ve el aviso al enviar su siguiente operación o al recargar, no al momento.
+- Botón para invitar, que crea y copia un enlace de editor o de lector; abrir el enlace lo acepta tras
+  iniciar sesión y abre el diagrama. (Hecho con «Compartir», **solo para editores**.)
+- **Aceptación:** criterios de terminado 4 y 5: crear un diagrama, recargar y verlo intacto, renombrarlo y
+  que el título cambie en la lista de otro miembro, borrarlo y que desaparezca.
+
+La v0.7 añade:
 - **Cambiar el rol de un miembro (0,5 h). No implementado** (recortado en la sesión 11). `set_member_role(p_diagram_id, p_user_id, p_role)`, del mismo
   estilo que las de S2: solo el dueño (403 a los demás, 410 si el diagrama está borrado), 404 si el usuario
   no es miembro, 422 si el rol no es `editor` ni `viewer` o si se intenta cambiar el del dueño, e idempotente.
@@ -383,12 +459,25 @@ llamadas de la sección 5. Diferencias:
 
 ### P2 · Documentación de entrega (3 h)
 
-Como en la v0.6, con estos cambios en las secciones de la plantilla:
+Hecho en el change `documentacion-entrega` (sesión 14).
 
-- **2. Arquitectura:** la sección 5 de este documento. En 2.5, RLS y funciones `security definer` en
-  lugar de la validación del JWT en Spring.
-- **4. API:** `apply_op`, `create_invite` y `accept_invite`, más el canal Realtime.
-- **6. Tickets:** backend (S2, funciones de servidor), frontend (F4) y base de datos (S1, esquema y RLS).
+- **Bitácora (`docs/bitacora.md`):** una entrada por sesión con los prompts literales.
+- **`prompts.md`:** un máximo de 3 prompts por sección, con el formato del ejemplo, y las conversaciones
+  completas adjuntas (`docs/sesiones/`).
+- **Secciones de la plantilla:**
+  - **0. Ficha:** 0.4, la URL del despliegue; 0.5, la del repositorio.
+  - **1. Producto:** 1.3 con capturas de dos usuarios editando el mismo diagrama y de la lista de diagramas.
+    (No hay captura de la invitación.)
+  - **2. Arquitectura:** la sección 5 de este documento, más despliegue (2.4), seguridad (2.5: RLS y
+    funciones `security definer` en lugar de la validación del JWT en Spring, permisos por operación, XSS y
+    secretos) y tests (2.6, con el de convergencia).
+  - **3. Modelo de datos:** las cuatro tablas en Mermaid `erDiagram` con PK y FK.
+  - **4. API:** OpenAPI de `apply_ops` (la v0.7 pedía `apply_op`; el cliente usa `apply_ops`), `create_invite`
+    y `accept_invite`, más el canal Realtime.
+  - **5. Historias de usuario:** dibujar juntos en tiempo real, invitar a un diagrama y gestionar mis
+    diagramas (crear, abrir, renombrar y borrar).
+  - **6. Tickets:** backend (S2, funciones de servidor), frontend (F4) y base de datos (S1, esquema y RLS).
+  - **7. Pull requests:** 3 documentadas; cada bloque entra por PR.
 
 ## 7. Plan de sesiones
 
